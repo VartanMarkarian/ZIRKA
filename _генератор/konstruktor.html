@@ -59,9 +59,10 @@ header .intro{display:grid;gap:16px}
 header .band,header .topbar{grid-column:1/-1}
 .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .toggles{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
-.theme,.lang{display:flex;gap:4px;padding:4px;background:var(--panel2);border-radius:999px}
-.theme button,.lang button{border:0;background:transparent;padding:8px 14px;border-radius:999px;font:600 .82rem/1 var(--f-body);color:var(--muted);cursor:pointer}
-.theme button[aria-pressed="true"],.lang button[aria-pressed="true"]{background:linear-gradient(135deg,var(--ochre),var(--red));color:#fff8ee;box-shadow:0 4px 12px -4px color-mix(in srgb,var(--red) 60%,transparent)}
+.theme,.lang,.kind{display:flex;gap:4px;padding:4px;background:var(--panel2);border-radius:999px}
+.theme button,.lang button,.kind a{border:0;background:transparent;padding:8px 14px;border-radius:999px;font:600 .82rem/1 var(--f-body);color:var(--muted);cursor:pointer;text-decoration:none}
+.kind a:not([aria-current]):hover{color:var(--ink)}
+.theme button[aria-pressed="true"],.lang button[aria-pressed="true"],.kind a[aria-current="page"]{background:linear-gradient(135deg,var(--ochre),var(--red));color:#fff8ee;box-shadow:0 4px 12px -4px color-mix(in srgb,var(--red) 60%,transparent)}
 .sec{display:grid;gap:24px}
 .sec-head{display:grid;gap:10px;max-width:72ch}
 .sec-head p{color:var(--muted)}
@@ -142,6 +143,8 @@ input[type="range"]{width:100%;accent-color:var(--red);margin:0}
 .share input{font-family:var(--f-mono);font-size:.78rem}
 .note .reset{margin-left:8px}
 .mode-tabs{width:fit-content;max-width:100%}
+.cnc-groups{display:grid;gap:14px;width:100%;min-width:0}
+.cnc-grp{margin:6px 0 0;font:600 .8rem/1.3 var(--f-mono);letter-spacing:.04em;color:var(--muted)}
 .cnc-sheets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr));gap:18px;width:100%;min-width:0;align-items:start}
 .cnc-sheet{display:grid;gap:8px;justify-items:center;margin:0;min-width:0}
 .cnc-sheet svg{width:100%;height:auto;max-height:520px;display:block;box-shadow:0 12px 26px -12px rgba(30,15,5,.45);border-radius:2px}
@@ -214,6 +217,10 @@ input[type="range"]{width:100%;accent-color:var(--red);margin:0}
   <header>
     <div class="topbar">
       <div class="eyebrow">Конструктор звізд</div>
+      <nav class="kind" aria-label="Вид звізди">
+        <a href="./" data-kind="flat" aria-current="page">Плоска</a>
+        <a href="obyemna/" data-kind="volume">Об'ємна</a>
+      </nav>
       <div class="toggles">
         <div class="theme" role="group" aria-label="Тема сторінки">
           <button type="button" data-t="light" aria-pressed="false">Світла</button>
@@ -279,6 +286,7 @@ input[type="range"]{width:100%;accent-color:var(--red);margin:0}
         <div class="label">Основа · <output id="v-count"></output></div>
         <div class="gallery" id="gallery"></div>
         <p class="desc" id="desc"></p>
+        <div class="dl"><button class="secondary sm" id="to3d" type="button">Зробити об'ємною</button></div>
       </div>
 
       <div class="group card" data-pane="shape">
@@ -474,6 +482,10 @@ input[type="range"]{width:100%;accent-color:var(--red);margin:0}
             <div class="label">Розділити на частини</div>
             <div class="chips" id="cn-part"></div>
           </div>
+          <div class="group" id="cn-strip-g" hidden>
+            <label class="field" for="cn-strip">Смужка променя на центр, мм<input type="number" id="cn-strip" min="0" max="300" step="5"></label>
+            <p class="note" id="cn-split-d"></p>
+          </div>
           <div class="row">
             <label class="field" for="cn-th">Товщина фанери<select id="cn-th"><option value="6">6 мм</option><option value="8">8 мм</option><option value="10">10 мм</option><option value="12">12 мм</option><option value="15">15 мм</option><option value="18">18 мм</option></select></label>
             <label class="field" for="cn-tool">Фреза<select id="cn-tool"><option value="3">Ø3 мм</option><option value="4">Ø4 мм</option><option value="6">Ø6 мм</option><option value="8">Ø8 мм</option><option value="10">Ø10 мм</option><option value="12">Ø12 мм</option></select></label>
@@ -643,6 +655,8 @@ const PROFILES = {
   tiers:   {n: 'Ярусний храм', p: church(), strict: true},
   steps:   {n: 'Ступінчастий', p: stair([1, 0.8, 0.55, 0.3]), strict: true},
   lancet:  {n: 'Сливки', p: [], lens: 0.17, strict: true},
+  // кінчик роздвоєний: два вістря, між ними виїмка до осі променя (notch — де виїмка, частка довжини променя)
+  fork:    {n: 'Ластівчин хвіст', p: [[0.55, 0.85], [0.995, 90]], notch: 0.82, strict: true},
 };
 
 /* ---------- зірка ---------- */
@@ -672,10 +686,11 @@ function buildStar(spec){
     const pts = [[xv, yv]];
     prof.p.forEach(([t, s]) => { const x = xv + t * (Rk - xv); let y = yv * (1 - t) * s;
       pts.push([x, y]); });
-    pts.push([Rk, 0]); return pts;
+    pts.push(prof.notch ? [xv + prof.notch * (Rk - xv), 0] : [Rk, 0]); return pts;
   }
   function hf0(x, Rk, hp){
     if (x < xv) return x * Math.tan(half) - seam / Math.cos(half);
+    if (prof.notch && x > xv + prof.notch * (Rk - xv) - margin) return -1;   // за виїмкою між вістрями прорізів не буває
     for (let i = 0; i < hp.length - 1; i++){
       const [xa, ya] = hp[i], [xb, yb] = hp[i + 1];
       if (xa <= x && x <= xb && xb > xa){ const y = ya + (yb - ya) * (x - xa) / (xb - xa), sl = Math.abs(yb - ya) / (xb - xa); return y - margin * (prof.strict ? Math.min(Math.sqrt(1 + sl * sl), 1.5) : Math.sqrt(1 + sl * sl)); }
@@ -755,7 +770,7 @@ function buildStar(spec){
   const outline = [rot([rin, 0], ang(0) - half)], valley = [0], holes = [];
   for (let k = 0; k < N; k++){
     const Rk = tip(k), hp = halfProfile(Rk), mid = hp.slice(1, -1);
-    const local = mid.map(([x, y]) => [x, -y]).concat([[Rk, 0]], mid.slice().reverse());
+    const local = mid.map(([x, y]) => [x, -y]).concat([hp[hp.length - 1]], mid.slice().reverse());
     local.forEach(p => outline.push(rot(p, ang(k))));
     if (k < N - 1){ outline.push(rot([rin, 0], ang(k) + half)); valley.push(outline.length - 1); }
     rayHoles(Rk).forEach(sh => holes.push(shRot(sh, ang(k))));
@@ -842,7 +857,7 @@ const PARTS = {full: {n: 'Вся звізда', k: 1}, half: {n: 'Половин
 const partK = (star, part) => PARTS[part].k || (star.alt ? star.N / 2 : star.N);
 const partName = (star, part) => part === 'ray' && star.alt ? 'Пара променів' : PARTS[part].n;
 const st = {vid: 'rozetka', slot: null, edits: {}, fmt: 'A4', part: 'full', tab: true, fill: false, player: 'back', mode: 'paper',
-  cnc: {D: 2400, sheet: '1220x2440', part: 'quarter', th: 10, tool: 6, gap: 12, edge: 10, bridge: 25, player: 'back'},
+  cnc: {D: 2400, sheet: '1220x2440', part: 'quarter', th: 10, tool: 6, gap: 12, edge: 10, bridge: 25, player: 'back', strip: 100},
             layer: {on: false, vid: 'myhdal', s: 0.55, mode: 'counter', link: true, pal: null, face: null, rim: null, edge: null, halo: 44, shadow: 2, geo: {}}, a: 0, v: 0, auto: !reduce, drag: null};
 const base = id => VARIANTS.find(v => v.id === id);
 const ZXK = ['base', 'tip'];
@@ -1616,10 +1631,28 @@ function textPNG(text, mmW, mmH, px = 12){
   x.fillStyle = '#111'; x.font = `${px * k / 3}px "IBM Plex Sans", Arial, sans-serif`; x.textBaseline = 'middle'; x.fillText(loc(text), 0, cv.height / 2);
   return cv.toDataURL('image/png');
 }
-function saveBlob(blob, name){
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+// збереження файлу: у переглядачі claude.ai — через його вікно підтвердження (DXF там не приймають, тож він їде в ZIP), деінде — звичайне завантаження
+const DL_OK = ['gif', 'png', 'jpg', 'jpeg', 'webp', 'mp4', 'webm', 'txt', 'json', 'md', 'docx', 'pptx', 'epub', 'csv', 'ttf', 'html', 'svg', 'pdf', 'xlsx', 'zip'];
+const CRC32 = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function zipOne(name, bytes){
+  let crc = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) crc = CRC32[(crc ^ bytes[i]) & 255] ^ (crc >>> 8); crc = (crc ^ 0xFFFFFFFF) >>> 0;
+  const nm = new TextEncoder().encode(name), n = bytes.length, hd = (sz, sig) => { const v = new DataView(new ArrayBuffer(sz)); v.setUint32(0, sig, true); return v; };
+  const lh = hd(30, 0x04034b50); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(12, 0x21, true); lh.setUint32(14, crc, true); lh.setUint32(18, n, true); lh.setUint32(22, n, true); lh.setUint16(26, nm.length, true);
+  const ch = hd(46, 0x02014b50); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(14, 0x21, true); ch.setUint32(16, crc, true); ch.setUint32(20, n, true); ch.setUint32(24, n, true); ch.setUint16(28, nm.length, true);
+  const end = hd(22, 0x06054b50); end.setUint16(8, 1, true); end.setUint16(10, 1, true); end.setUint32(12, 46 + nm.length, true); end.setUint32(16, 30 + nm.length + n, true);
+  return new Blob([lh, nm, bytes, ch, nm, end], {type: 'application/zip'});
 }
+async function offerFile(blob, name, note){
+  const say = s => { if (note){ note.hidden = !s; note.textContent = s || ''; } };
+  let dl = null; try{ if (window.claude && window.claude.use) dl = await window.claude.use('downloads'); }catch(e){}
+  if (!dl){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); say(''); return; }
+  let zipped = false;
+  if (!DL_OK.includes(name.split('.').pop().toLowerCase())){ blob = zipOne(name, new Uint8Array(await blob.arrayBuffer())); name = name.replace(/\.[^.]+$/, '') + '.zip'; zipped = true; }
+  try{ await dl.save({filename: name, data: blob}); say(zipped ? trD('Збережено ZIP-архів із файлом DXF усередині: тут, на claude.ai, DXF напряму не зберігається.', 'Saved as a ZIP with the DXF inside: claude.ai does not save DXF files directly.') : trD('Файл збережено.', 'File saved.')); }
+  catch(e){ say(e && e.code === 'declined' ? trD('Збереження скасовано.', 'Saving cancelled.') : trD('Не вдалося зберегти файл', 'Could not save the file') + (e && e.code ? ` (${e.code})` : '') + '.'); }
+}
+const trD = (u, e) => (typeof LANG !== 'undefined' && LANG === 'en') ? e : u;
+function saveBlob(blob, name, note = $('#dl-note')){ return offerFile(blob, name, note); }
 function download(kind){
   if (!LAY) return;
   const v = {n: LAY.name}, name = `vykrijka_${LAY.vid}_${st.fmt}_${st.part}` + (st.player === 'front' && STAR2 ? '_shar2' : '');
@@ -1650,8 +1683,8 @@ function download(kind){
 }
 
 /* ================= велика звізда: розкрій фанери для ЧПК ================= */
-const SHEETS = {'1220x2440': [1220, 2440], '1250x2500': [1250, 2500], '1525x1525': [1525, 1525], '1500x3000': [1500, 3000]};
-const CPARTS = {full: ['Ціла', 'Whole'], half: ['Половини', 'Halves'], quarter: ['Чверті', 'Quarters'], ray: ['Промені', 'Rays']};
+const SHEETS = {'1220x2440': [1220, 2440], '1250x2500': [1250, 2500], '1525x1525': [1525, 1525], '1500x3000': [1500, 3000], '900x900': [900, 900]};
+const CPARTS = {full: ['Ціла', 'Whole'], half: ['Половини', 'Halves'], quarter: ['Чверті', 'Quarters'], ray: ['Промені', 'Rays'], split: ['Центр і промені окремо', 'Centre and rays apart']};
 const tr = (uk, en) => LANG === 'en' ? en : uk;
 const plural = (n, a, b, c) => { const d = n % 10, h = n % 100; return d === 1 && h !== 11 ? a : d >= 2 && d <= 4 && (h < 12 || h > 14) ? b : c; };
 const sheetsTxt = n => tr(`${n} ${plural(n, 'лист', 'листи', 'листів')}`, `${n} ${n === 1 ? 'sheet' : 'sheets'}`);
@@ -1873,9 +1906,85 @@ function cncSchedule(now){
   if (st.mode !== 'cnc') return;
   clearTimeout(cncT); cncT = setTimeout(cncCompute, now ? 0 : 250);
 }
+// однакові частини — одна деталь із кількістю: контур і прорізи, повернуті до спільного початку, мають збігтися
+function groupPieces(list){
+  const g = new Map();
+  for (const {pc, a0} of list){
+    const c = Math.cos(-a0), n = Math.sin(-a0), r = p => [Math.round((p[0] * c - p[1] * n) / 2), Math.round((p[0] * n + p[1] * c) / 2)];
+    const key = pc.outline.map(p => r(p).join(',')).join(' ') + '|' + pc.holes.map(h => `${h.t}${r(shCenter(h))}:${Math.round(shArea(h) / 40)}`).sort().join(' ');
+    const e = g.get(key); if (e) e.n++; else g.set(key, {pc, n: 1});
+  }
+  const v = [...g.values()]; return {pcs: v.map(e => e.pc), counts: v.map(e => e.n)};
+}
+// «Центр і промені окремо»: центр у межах западин ріжеться на частини, а кожен промінь — окремо, зі смужкою Lu,
+// що лягає на край центру (промені можна різати з тоншої фанери). Прорізи центру, що заходять під смужку,
+// вкорочуються на її ширину — так смужці є на що лягти. Смужка звужується вздовж ліній западин, тож сусідні смужки не налягають.
+function splitStar(star, Lu, gmin, W, H, edge, s){
+  const N = star.N, V = star.valley.map(i => star.outline[i]), ang = p => Math.atan2(p[1], p[0]), wrap = a => (a % TAU + TAU) % TAU;
+  const dt = (p, n) => p[0] * n[0] + p[1] * n[1], aV = V.map(ang);
+  const ch = V.map((a, k) => { const b = V[(k + 1) % N], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], l = Math.hypot(m[0], m[1]); return {m, n: [m[0] / l, m[1] / l], ap: l}; });
+  Lu = Math.max(0, Math.min(Lu, 0.6 * Math.min(...ch.map(C => C.ap))));
+  const sec = p => { const a = ang(p); for (let k = 0; k < N; k++) if (wrap(a - aV[k]) < wrap(aV[(k + 1) % N] - aV[k])) return k; return 0; };
+  const inCore = p => ch.every(C => dt(p, C.n) <= C.ap + 1e-6);
+  const clipH = (pts, n, c) => { const o = []; for (let i = 0; i < pts.length; i++){ const a = pts[i], b = pts[(i + 1) % pts.length], da = dt(a, n) - c, db = dt(b, n) - c;
+    if (da <= 0) o.push(a); if ((da <= 0) !== (db <= 0)){ const t = da / (da - db); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } return o; };
+  const coreH = [], rayH = V.map(() => []); let shrunk = 0;
+  for (const h of star.holes){
+    const c = shCenter(h);
+    if (!inCore(c)){ rayH[sec(c)].push(h); continue; }
+    if (!Lu){ coreH.push(h); continue; }
+    if (h.t === 'c'){ const C = ch[sec(c)]; if (dt(c, C.n) + h.r > C.ap - Lu - gmin) shrunk++; else coreH.push(h); continue; }
+    let pts = h.pts, cut = false;
+    for (let k = 0; k < N && pts.length > 2; k++){
+      const C = ch[k]; if (!pts.some(p => sec(p) === k && dt(p, C.n) > C.ap - Lu - gmin)) continue;
+      const g = Math.max(gmin, C.ap - Math.max(...h.pts.map(p => dt(p, C.n))));   // зазор до краю, який проріз мав, лишається
+      pts = clipH(pts, C.n, C.ap - Lu - g); cut = true;
+    }
+    if (cut) shrunk++;
+    if (pts.length > 2 && area(pts) > 4 * gmin * gmin) coreH.push(cut ? P(pts) : h);
+  }
+  // частини центру: від центру до западин (лінія йде по перемичці між прорізами) або до середин основ променів
+  const mk = (kc, mode) => {
+    if (kc === 1) return [{pc: {outline: V.slice(), holes: coreH}, a0: aV[0], cross: false}];
+    const step = N / kc, out = [];
+    for (let j = 0; j < kc; j++){
+      const k0 = j * step, pts = [[0, 0]];
+      if (mode === 'axis') pts.push(ch[k0].m);
+      for (let i = mode === 'axis' ? 1 : 0; i <= step; i++) pts.push(V[(k0 + i) % N]);
+      if (mode === 'axis') pts.push(ch[(k0 + step) % N].m);
+      const a0 = ang(pts[1]), span = wrap(ang(pts[pts.length - 1]) - a0) || TAU, mid = a0 + span / 2;
+      const rel = p => wrap(ang(p) - mid + Math.PI) - Math.PI, inW = p => Math.abs(rel(p)) <= span / 2 + 1e-9;
+      const holes = coreH.filter(h => inW(shCenter(h)));
+      const cross = holes.some(h => { if (h.t === 'c'){ const d = Math.hypot(h.c[0], h.c[1]); return d <= h.r || Math.abs(rel(h.c)) + Math.asin(h.r / d) > span / 2; }
+        return h.pts.some(p => Math.hypot(p[0], p[1]) > 1e-6 && Math.abs(rel(p)) > span / 2 + 1e-6); });
+      out.push({pc: {outline: pts, holes}, a0, cross});
+    }
+    return out;
+  };
+  const fits = pc => { const u = pc.outline.map(p => [p[0] * s, p[1] * s]), w0 = W - 2 * edge, h0 = H - 2 * edge;
+    for (let d = 0; d < 180; d += 2){ const a = d * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      u.forEach(p => { const x = p[0] * c - p[1] * n, y = p[0] * n + p[1] * c; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
+      if ((x1 - x0 <= w0 && y1 - y0 <= h0) || (y1 - y0 <= w0 && x1 - x0 <= h0)) return true; }
+    return false; };
+  let pick = null;
+  for (const kc of [1, 2, 4, 8, 16, 32].filter(k => k <= N && N % k === 0)){
+    const pv = mk(kc, 'valley'); if (!pv.every(p => fits(p.pc))) continue;
+    if (pv.some(p => p.cross) && kc > 1){ const pa = mk(kc, 'axis'); if (pa.every(p => fits(p.pc)) && !pa.some(p => p.cross)){ pick = {kc, mode: 'axis', ps: pa}; break; } }
+    pick = {kc, mode: 'valley', ps: pv}; break;
+  }
+  if (!pick){ const kc = [32, 16, 8, 4, 2, 1].find(k => k <= N && N % k === 0); pick = {kc, mode: 'valley', ps: mk(kc, 'valley')}; }
+  // промені: від западини до западини, плюс смужка вглиб центру
+  const rays = V.map((_, k) => {
+    const i0 = star.valley[k], i1 = star.valley[(k + 1) % N], seg = [];
+    for (let i = i0; ; i = (i + 1) % star.outline.length){ seg.push(star.outline[i]); if (i === i1 && seg.length > 1) break; }
+    const f = (ch[k].ap - Lu) / ch[k].ap, a = seg[0], b = seg[seg.length - 1];
+    return {pc: {outline: Lu ? seg.concat([[b[0] * f, b[1] * f], [a[0] * f, a[1] * f]]) : seg, holes: rayH[k]}, a0: ang(a)};
+  });
+  return {core: {...groupPieces(pick.ps), n: pick.kc, mode: pick.mode, cross: pick.ps.some(p => p.cross), shrunk}, rays: {...groupPieces(rays), n: N}};
+}
 function cncCompute(){
-  const sp = cncSpec(), [W, H] = SHEETS[st.cnc.sheet], {gap, edge, bridge} = st.cnc;
-  const key = JSON.stringify([sp.c, sp.D, W, H, gap, edge, bridge]);
+  const sp = cncSpec(), [W, H] = SHEETS[st.cnc.sheet], {gap, edge, bridge, strip} = st.cnc;
+  const key = JSON.stringify([sp.c, sp.D, W, H, gap, edge, bridge, strip]);
   if (key === cncKey && CNCR) return cncDraw();
   cncKey = key;
   // перемичка в одиницях геометрії (радіус 1200 — це половина діаметра) з невеликим запасом на точність підбору прорізів
@@ -1883,15 +1992,20 @@ function cncCompute(){
   const mm = pc => ({pts: pc.outline.map(p => [p[0] * s, p[1] * s]), holes: pc.holes.map(h => h.t === 'c' ? {c: [h.c[0] * s, h.c[1] * s], r: h.r * s} : {pts: h.pts.map(p => [p[0] * s, p[1] * s])})});
   const parts = {};
   Object.keys(CPARTS).forEach(k => {
+    if (k === 'split') return;
     const n = k === 'full' ? 1 : k === 'half' ? 2 : k === 'quarter' ? 4 : N;
     if (N % n) return;
-    const two = n > 1 && star.alt && (N / n) % 2, pcs = two ? [piece(star, n, 0, false), piece(star, n, 1, false)] : [piece(star, n, 0, false)];
-    parts[k] = {n, pcs, counts: two ? [Math.ceil(n / 2), Math.floor(n / 2)] : [n]};
+    // кожна частина окремо, а однакові об'єднуються: так не губляться промені з різними прорізами через один
+    const list = []; for (let i = 0; i < n; i++){ const pc = piece(star, n, i, false); list.push({pc, a0: Math.atan2(pc.outline[0][1], pc.outline[0][0])}); }
+    parts[k] = {n, ...groupPieces(list)};
   });
+  const sl = splitStar(star, strip / s, 3 / s, W, H, edge, s);
+  parts.split = {...sl.core}; parts.split_r = sl.rays;
   const keys = Object.keys(parts);
   $('#cn-sheets').classList.add('busy');
   cncRun(keys.map(k => ({W, H, gap, edge, types: parts[k].pcs.map((pc, i) => ({...mm(pc), count: parts[k].counts[i]}))})), res => {
     keys.forEach((k, i) => parts[k].res = res[i]);
+    parts.split.rays = parts.split_r;
     CNCR = {sp, s, W, H, star, parts};
     $('#cn-sheets').classList.remove('busy');
     cncDraw();
@@ -1903,51 +2017,65 @@ function cncPlace(it, pc, s){
 }
 function cncSel(){
   if (!CNCR) return null;
-  const P0 = CNCR.parts, ok = k => P0[k] && !P0[k].res.err;
+  const P0 = CNCR.parts, ok = k => P0[k] && !P0[k].res.err && !(P0[k].rays && P0[k].rays.res.err);
+  const ns = k => P0[k].res.sheets.length + (P0[k].rays ? P0[k].rays.res.sheets.length : 0);
   if (!ok(st.cnc.part)){   // ця частина недоступна — беремо ту, що дає найменше листів
-    const k = Object.keys(P0).filter(ok).sort((a, b) => P0[a].res.sheets.length - P0[b].res.sheets.length)[0];
+    const k = Object.keys(P0).filter(k => CPARTS[k] && ok(k)).sort((a, b) => ns(a) - ns(b))[0];
     if (k) st.cnc.part = k;
   }
   return P0[st.cnc.part] || null;
 }
+// розкрій «центр і промені окремо» має дві групи листів: центр з основної фанери й промені з тоншої
+const cncGroups = sel => sel ? [sel].concat(sel.rays ? [sel.rays] : []) : [];
 function cncDraw(){
   if (CNC_OFF) return;
   $('#cn-d-out').textContent = `Ø ${st.cnc.D}`;
   $$('#cn-sheet .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === st.cnc.sheet));
   $$('#cn-player .chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === st.cnc.player));
+  $('#cn-strip-g').hidden = st.cnc.part !== 'split';
   if (!CNCR) return;
-  const sel = cncSel(), {W, H, s, sp, star} = CNCR, mmT = tr('мм', 'mm');
+  const sel = cncSel(), {W, H, s, sp, star} = CNCR, mmT = tr('мм', 'mm'), split = !!(sel && sel.rays);
+  $('#cn-strip-g').hidden = !split;
   $('#cn-part').innerHTML = Object.keys(CPARTS).map(k => {
-    const r = CNCR.parts[k], sub = !r ? tr('не ділиться', 'not divisible') : r.res.err ? tr('не вміщується', "doesn't fit") : sheetsTxt(r.res.sheets.length);
+    const r = CNCR.parts[k], e = r && (r.res.err || (r.rays && r.rays.res.err));
+    const sub = !r ? tr('не ділиться', 'not divisible') : e ? tr('не вміщується', "doesn't fit") : r.rays ? `${r.res.sheets.length} + ${sheetsTxt(r.rays.res.sheets.length)}` : sheetsTxt(r.res.sheets.length);
     return `<button type="button" class="chip" data-k="${k}" aria-pressed="${k === st.cnc.part}"${r ? '' : ' disabled'}><span>${tr(...CPARTS[k])}<small>${sub}</small></span></button>`;
   }).join('');
-  const notes = [], res = sel && sel.res;
-  if (!res || res.err){
+  const notes = [], grps = cncGroups(sel);
+  if (split) $('#cn-split-d').textContent = tr(
+    `Центр ріжеться ${sel.n === 1 ? 'цілим' : `на ${sel.n} ${plural(sel.n, 'частину', 'частини', 'частин')}`} з основної фанери, а промені — на окремих листах, і їх можна різати з тоншої фанери. Кожен промінь має смужку ${st.cnc.strip} мм, що лягає на край центру; ${sel.shrunk ? `${sel.shrunk} ${plural(sel.shrunk, 'проріз', 'прорізи', 'прорізів')} центру вкорочено на ${st.cnc.strip} мм, щоб смужці було на що лягти. ` : ''}Частини центру стикуються ${sel.mode === 'axis' ? 'по осях променів, і смужки променів перекривають стики' : 'по перемичках між прорізами'}.`,
+    `The centre is cut ${sel.n === 1 ? 'whole' : `in ${sel.n} parts`} from the main plywood, and the rays on separate sheets, which can be thinner. Each ray has a ${st.cnc.strip} mm strip that rests on the edge of the centre; ${sel.shrunk ? `${sel.shrunk} centre ${sel.shrunk === 1 ? 'cutout is' : 'cutouts are'} shortened by ${st.cnc.strip} mm to give the strip something to rest on. ` : ''}The centre parts meet ${sel.mode === 'axis' ? 'along the ray axes, so the ray strips cover the joints' : 'along the bridges between the cutouts'}.`);
+  if (!sel || grps.some(g => g.res.err)){
     $('#cn-sheets').innerHTML = `<p class="cnc-busy">${tr('Жодна частина не вміщується на лист навіть з поворотом.', 'No part fits on the sheet, even rotated.')}</p>`;
     $('#cn-stats').innerHTML = '';
     $('#cn-dxf').disabled = $('#cn-svg').disabled = true;
     notes.push(tr('Допоможуть менші частини, більший лист або менший діаметр.', 'Smaller parts, a larger sheet or a smaller diameter can help.'));
   } else {
     const face = sp.c.face || '#dcc59b';
-    $('#cn-sheets').innerHTML = `<div class="cnc-sheets">${res.sheets.map((sh, i) => {
-      const body = sh.items.map(it => { const q = cncPlace(it, sel.pcs[it.t], s); return shD(P(q.o)) + q.h.map(shD).join(''); }).join('');
+    const head = gi => gi === 0 ? tr(`Центр — ${sel.n} ${plural(sel.n, 'частина', 'частини', 'частин')}, основна фанера`, `Centre — ${sel.n} ${sel.n === 1 ? 'part' : 'parts'}, main plywood`)
+      : tr(`Промені — ${star.N} шт. зі смужкою ${st.cnc.strip} мм, тонша фанера`, `Rays — ${star.N} with a ${st.cnc.strip} mm strip, thinner plywood`);
+    $('#cn-sheets').innerHTML = `<div class="cnc-groups">${grps.map((g, gi) => (split ? `<h3 class="cnc-grp">${head(gi)}</h3>` : '') + `<div class="cnc-sheets">${g.res.sheets.map((sh, i) => {
+      const body = sh.items.map(it => { const q = cncPlace(it, g.pcs[it.t], s); return shD(P(q.o)) + q.h.map(shD).join(''); }).join('');
       const cap = tr(`Лист ${i + 1} · деталей ${sh.items.length} · зайнято ${sh.used} з ${H} мм`, `Sheet ${i + 1} · ${sh.items.length} ${sh.items.length === 1 ? 'part' : 'parts'} · ${sh.used} of ${H} mm used`);
       return `<figure class="cnc-sheet"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${cap}"><rect width="${W}" height="${H}" fill="#cdb68f"/>` +
         `<path d="${body}" fill-rule="evenodd" fill="${face}" stroke="#24170c" stroke-width="${f1(W / 260)}"/></svg>` +
-        `<figcaption>${cap}<span><button type="button" data-i="${i}" data-f="dxf">DXF</button> <button type="button" data-i="${i}" data-f="svg">SVG</button></span></figcaption></figure>`;
-    }).join('')}</div>`;
+        `<figcaption>${cap}<span><button type="button" data-g="${gi}" data-i="${i}" data-f="dxf">DXF</button> <button type="button" data-g="${gi}" data-i="${i}" data-f="svg">SVG</button></span></figcaption></figure>`;
+    }).join('')}</div>`).join('')}</div>`;
     $('#cn-dxf').disabled = $('#cn-svg').disabled = false;
-    let net = 0, cut = 0, holes = 0, narrow = 0;
-    sel.pcs.forEach((pc, i) => {
-      const k = sel.counts[i] * s * s;
-      net += (area(pc.outline) - pc.holes.reduce((a, h) => a + shArea(h), 0)) * k;
-      cut += (perim(pc.outline) + pc.holes.reduce((a, h) => a + shPerim(h), 0)) * s * sel.counts[i];
-      holes += pc.holes.length * sel.counts[i];
-      narrow += res.rin[i].filter(r => 2 * r < st.cnc.tool - 0.05).length * sel.counts[i];
+    let net = 0, cut = 0, holes = 0, narrow = 0, n = 0, br = Infinity;
+    grps.forEach(g => {
+      g.pcs.forEach((pc, i) => {
+        const k = g.counts[i] * s * s;
+        net += (area(pc.outline) - pc.holes.reduce((a, h) => a + shArea(h), 0)) * k;
+        cut += (perim(pc.outline) + pc.holes.reduce((a, h) => a + shPerim(h), 0)) * s * g.counts[i];
+        holes += pc.holes.length * g.counts[i];
+        narrow += g.res.rin[i].filter(r => 2 * r < st.cnc.tool - 0.05).length * g.counts[i];
+      });
+      n += g.res.sheets.length; br = Math.min(br, g.res.bridge);
     });
-    const n = res.sheets.length, m2 = net / 1e6, use = 100 * net / (n * W * H), br = Math.floor(res.bridge);
-    const cnt = sel.pcs.length > 1 ? tr(`${sel.counts[0]} довгих і ${sel.counts[1]} коротких`, `${sel.counts[0]} long and ${sel.counts[1]} short`) : `×${sel.n}`;
-    $('#cn-stats').innerHTML = [`Ø ${sp.D} ${mmT}`, `${tr(...CPARTS[st.cnc.part]).toLowerCase()} ${cnt}`, `${sheetsTxt(n)} ${W}×${H}`,
+    const m2 = net / 1e6, use = 100 * net / (n * W * H); br = Math.floor(br);
+    const cnt = split ? tr(`центр ${sel.n} + промені ${star.N}`, `centre ${sel.n} + rays ${star.N}`) : sel.pcs.length > 1 ? `×${sel.n}, ${tr('різних', 'distinct')} ${sel.pcs.length}` : `×${sel.n}`;
+    $('#cn-stats').innerHTML = [`Ø ${sp.D} ${mmT}`, `${tr(...CPARTS[st.cnc.part]).toLowerCase()}: ${cnt}`, `${sheetsTxt(n)} ${W}×${H}`,
       `${tr('використання листів', 'sheet use')} ${Math.round(use)} %`, `${tr('фанера нетто', 'net plywood')} ${m2.toFixed(2)} ${tr('м²', 'm²')}`,
       `≈ ${(m2 * st.cnc.th * 0.65).toFixed(1)} ${tr('кг', 'kg')}`, `${tr('різ', 'cut')} ${Math.round(cut / 1000)} ${tr('м', 'm')}`,
       `${tr('прорізів', 'holes')} ${holes}`, `${tr('найвужча перемичка', 'narrowest bridge')} ${br} ${mmT}`].map(t => `<span>${t}</span>`).join('');
@@ -1955,28 +2083,33 @@ function cncDraw(){
       `The narrowest bridge is ${br} mm, thinner than the set ${st.cnc.bridge} mm: that is how the cutouts sit inside the motif. A larger diameter or less openwork can help.`));
     if (narrow) notes.push(tr(`${narrow} ${plural(narrow, 'проріз вужчий', 'прорізи вужчі', 'прорізів вужчі')} за фрезу Ø${st.cnc.tool} мм, точно їх не вирізати. Допоможуть менша фреза, більший діаметр або менша ажурність.`,
       `${narrow} ${narrow === 1 ? 'cutout is' : 'cutouts are'} narrower than the Ø${st.cnc.tool} mm bit and cannot be cut precisely. A smaller bit, a larger diameter or less openwork can help.`));
+    if (split && sel.cross) notes.push(tr('Лінія поділу центру проходить крізь проріз: перевірте стики або візьміть більший лист.', 'A centre split line runs through a cutout: check the joints or pick a larger sheet.'));
   }
   $('#cn-note').hidden = !notes.length; $('#cn-note').textContent = notes.join(' ');
 }
-function cncFile(kind, only){
-  const sel = cncSel(); if (!sel || sel.res.err) return;
-  const {W, H, s, sp} = CNCR, list = sel.res.sheets.map((sh, i) => [sh, i]).filter(([, i]) => only == null || i === only), G = 100;
-  const pieces = (sh, dx) => sh.items.map(it => { const q = cncPlace(it, sel.pcs[it.t], s); return {o: q.o.map(p => [p[0] + dx, p[1]]), h: q.h.map(h => shMap(h, p => [p[0] + dx, p[1]]))}; });
-  const name = `zvizda_${sp.vid}${sp.front ? '_shar2' : ''}_D${sp.D}_${st.cnc.part}_${st.cnc.sheet}` + (only == null ? (list.length > 1 ? '_usi_arkushi' : '') : `_arkush${only + 1}`);
-  const TW = list.length * W + (list.length - 1) * G;
+function cncFile(kind, only, gOnly = 0){
+  const sel = cncSel(), grps = cncGroups(sel); if (!sel || grps.some(g => g.res.err)) return;
+  const {W, H, s, sp} = CNCR, G = 100;
+  // кожна група — свій ряд листів: у загальному файлі центр і промені не змішуються
+  const rows = grps.map((g, gi) => g.res.sheets.map((sh, i) => ({g, gi, sh, i})).filter(e => only == null || (e.gi === gOnly && e.i === only))).filter(r => r.length);
+  const all = rows.reduce((a, r) => a + r.length, 0), grpName = gi => grps.length > 1 ? (gi ? '_promeni' : '_centr') : '';
+  const name = `zvizda_${sp.vid}${sp.front ? '_shar2' : ''}_D${sp.D}_${st.cnc.part}_${st.cnc.sheet}` + (only == null ? (all > 1 ? '_usi_arkushi' : '') : `${grpName(gOnly)}_arkush${only + 1}`);
+  const TW = Math.max(...rows.map(r => r.length * W + (r.length - 1) * G)), TH = rows.length * H + (rows.length - 1) * G;
+  const place = []; rows.forEach((r, ri) => r.forEach((e, j) => place.push({e, dx: j * (W + G), dy: ri * (H + G)})));
+  const pieces = ({e, dx, dy}) => e.sh.items.map(it => { const q = cncPlace(it, e.g.pcs[it.t], s), f = p => [p[0] + dx, p[1] + dy]; return {o: q.o.map(f), h: q.h.map(h => shMap(h, f))}; });
   if (kind === 'dxf'){
-    const o = ['0', 'SECTION', '2', 'ENTITIES'], y = v => (H - v).toFixed(2);
+    const o = ['0', 'SECTION', '2', 'ENTITIES'], y = v => (TH - v).toFixed(2);
     const pl = (pts, layer) => { o.push('0', 'POLYLINE', '8', layer, '66', '1', '70', '1'); pts.forEach(p => o.push('0', 'VERTEX', '8', layer, '10', p[0].toFixed(2), '20', y(p[1]))); o.push('0', 'SEQEND', '8', layer); };
-    list.forEach(([sh], j) => pieces(sh, j * (W + G)).forEach(q => {
+    place.forEach(pp => pieces(pp).forEach(q => {
       pl(q.o, 'CONTOUR');
       q.h.forEach(h => h.t === 'c' ? o.push('0', 'CIRCLE', '8', 'HOLES', '10', h.c[0].toFixed(2), '20', y(h.c[1]), '40', h.r.toFixed(2)) : pl(h.pts, 'HOLES'));
     }));
     o.push('0', 'ENDSEC', '0', 'EOF');
-    saveBlob(new Blob([o.join('\n') + '\n'], {type: 'application/dxf'}), name + '.dxf');
+    saveBlob(new Blob([o.join('\n') + '\n'], {type: 'application/dxf'}), name + '.dxf', $('#cn-note'));
   } else {
-    const body = list.map(([sh], j) => `<rect x="${j * (W + G)}" y="0" width="${W}" height="${H}" fill="none" stroke="#999" stroke-width="1" stroke-dasharray="20 10"/>` +
-      pieces(sh, j * (W + G)).map(q => `<path d="${shD(P(q.o))}" fill="none" stroke="#000" stroke-width="0.5"/>` + q.h.map(h => `<path d="${shD(h)}" fill="none" stroke="#e00" stroke-width="0.5"/>`).join('')).join('')).join('\n');
-    saveBlob(new Blob([`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${TW}mm" height="${H}mm" viewBox="0 0 ${TW} ${H}">\n<title>${name}</title>\n${body}\n</svg>\n`], {type: 'image/svg+xml'}), name + '.svg');
+    const body = place.map(pp => `<rect x="${pp.dx}" y="${pp.dy}" width="${W}" height="${H}" fill="none" stroke="#999" stroke-width="1" stroke-dasharray="20 10"/>` +
+      pieces(pp).map(q => `<path d="${shD(P(q.o))}" fill="none" stroke="#000" stroke-width="0.5"/>` + q.h.map(h => `<path d="${shD(h)}" fill="none" stroke="#e00" stroke-width="0.5"/>`).join('')).join('')).join('\n');
+    saveBlob(new Blob([`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${TW}mm" height="${TH}mm" viewBox="0 0 ${TW} ${TH}">\n<title>${name}</title>\n${body}\n</svg>\n`], {type: 'image/svg+xml'}), name + '.svg', $('#cn-note'));
   }
   track('download-cnc-' + kind, kind === 'dxf' ? 'Завантаження DXF для ЧПК' : 'Завантаження SVG для ЧПК');
 }
@@ -1996,10 +2129,10 @@ function initCnc(){
   $$('#cn-sheet .chip').forEach(b => b.addEventListener('click', () => { st.cnc.sheet = b.dataset.k; save(); cncDraw(); cncSchedule(true); }));
   $$('#cn-player .chip').forEach(b => b.addEventListener('click', () => { st.cnc.player = b.dataset.k; save(); cncDraw(); cncSchedule(true); }));
   $('#cn-part').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b && !b.disabled){ st.cnc.part = b.dataset.k; save(); cncDraw(); } });
-  $('#cn-sheets').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (b) cncFile(b.dataset.f, +b.dataset.i); });
+  $('#cn-sheets').addEventListener('click', e => { const b = e.target.closest('button[data-f]'); if (b) cncFile(b.dataset.f, +b.dataset.i, +(b.dataset.g || 0)); });
   $('#cn-d').value = st.cnc.D;
   $('#cn-d').addEventListener('input', e => { st.cnc.D = +e.target.value; save(); $('#cn-d-out').textContent = `Ø ${st.cnc.D}`; cncSchedule(); });
-  [['th', 'cn-th', false], ['tool', 'cn-tool', false], ['gap', 'cn-gap', true], ['edge', 'cn-edge', true], ['bridge', 'cn-bridge', true]].forEach(([k, id, re]) => {
+  [['th', 'cn-th', false], ['tool', 'cn-tool', false], ['gap', 'cn-gap', true], ['edge', 'cn-edge', true], ['bridge', 'cn-bridge', true], ['strip', 'cn-strip', true]].forEach(([k, id, re]) => {
     const el = $('#' + id); el.value = st.cnc[k];
     el.addEventListener('change', () => {
       const v = +el.value; if (!isFinite(v) || v < +el.min || v > +el.max){ el.value = st.cnc[k]; return; }
@@ -2053,6 +2186,18 @@ function drag(){
 load(); loadMine(); { const h0 = parseHash(); if (h0.star) openLinked(h0.star); }
 buildUI(); initMine(); initCnc(); renderNow(); syncHash(); initSpin(); drag();
 $$('.lang button').forEach(b => b.addEventListener('click', () => { setLang(b.dataset.l, true); save(); }));
+// «Зробити об'ємною»: поточна звізда з прорізами й кольорами відкривається в конструкторі об'ємних звізд
+const VOL_URL = 'obyemna/';
+$('#to3d').addEventListener('click', () => {
+  const c = cur(), v = base(st.vid), p = PALS[c.pal] || {};
+  const o = {vid: 'opukla', name: loc(v.n), type: 'convex', N: c.N, alt: c.alt, rin: c.rin, depth: .16, ws: 1, paint: 'split', pal: c.pal,
+             c1: c.face, c2: c.rim, c3: p.rim2 || c.rim, z: c.z, ajur: c.ajur, zx: c.zx, hside: 'both'};
+  const enc = btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  track('to-3d', 'Плоска звізда стала об\'ємною');
+  location.href = VOL_URL + '#' + (LANG === 'en' ? 'en-' : '') + 'o-' + enc;
+});
+// перехід до об'ємної звізди зберігає мову сторінки
+$$('.kind a').forEach(a => a.addEventListener('click', () => { if (LANG === 'en' && !a.hasAttribute('aria-current')) a.href = a.getAttribute('href').split('#')[0] + '#en'; }));
 setLang(LANG);
 addEventListener('pagehide', saveNow); $('#b-auto').textContent = st.auto ? 'Пауза' : 'Крутити'; requestAnimationFrame(tick);
 </script>

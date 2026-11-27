@@ -298,6 +298,50 @@ if SITE_URL:
     robots += f"Sitemap: {SITE_URL}/sitemap.xml\n"
     open(os.path.join(NETLIFY, "sitemap.xml"), "w", encoding="utf-8").write(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        f'<url><loc>{SITE_URL}/</loc></url>\n</urlset>\n')
+        f'<url><loc>{SITE_URL}/</loc></url>\n<url><loc>{SITE_URL}/obyemna/</loc></url>\n</urlset>\n')
 open(os.path.join(NETLIFY, "robots.txt"), "w", encoding="utf-8").write(robots)
 print("netlify", os.path.getsize(os.path.join(NETLIFY, "index.html")) // 1024, "KB")
+
+# об'ємна паперова звізда: окрема сторінка поруч із конструктором, перемикач «Плоска / Об'ємна» вгорі обох сторінок
+vol = open(os.path.join(HERE, "obyemna.html"), encoding="utf-8").read()
+# мотиви прорізів і переклади — ті самі, що в конструкторі плоских звізд
+GEO_A, GEO_B = "/* ================= геометрія ================= */", "/* ================= дані ================= */"
+vol = (vol.replace("%%FLAT_GEO%%", tpl.split(GEO_A, 1)[1].split(GEO_B, 1)[0])
+          .replace("%%FLAT_EN%%", json.dumps(EN, ensure_ascii=False))
+          # розкладка деталей на листах — та сама, що для фанерної звізди
+          .replace("%%CNC_NEST%%", "function cncJob(job){" + tpl.split("function cncJob(job){", 1)[1].split("let CNCR = null", 1)[0]))
+open(os.path.join(PROJ, "obyemna.html"), "w", encoding="utf-8").write(vol)   # для посилання claude.ai
+os.makedirs(os.path.join(OUT, "obyemna"), exist_ok=True)
+vpage = wrap('<meta name="robots" content="noindex">\n', vol)
+open(os.path.join(OUT, "obyemna", "index.html"), "w", encoding="utf-8").write(vpage)
+print("obyemna", len(vpage) // 1024, "KB")
+V_TITLE = "Об'ємна паперова звізда — конструктор і викрійка"
+V_DESC = ("Конструктор об'ємної паперової різдвяної звізди: опукла або з барабаном, як у колядників. "
+          "Кількість променів, товщина, кольори, викрійка з клапанами й номерами склейок на A4, A3 і A2.")
+V_KEYS = (f"об'ємна звізда, паперова звізда, 3D зірка з паперу, викрійка об'ємної зірки, колядна звізда, "
+          f"{AUTHOR}, {AUTHOR_LAT}, 3D paper star template")
+vld = {"@context": "https://schema.org", "@type": "WebApplication", "name": "Об'ємна звізда", "alternateName": "3D paper star builder",
+       "description": V_DESC, "applicationCategory": "DesignApplication", "browserRequirements": "JavaScript, WebGL",
+       "inLanguage": ["uk", "en"], "isAccessibleForFree": True, "author": person, "creator": person,
+       "copyrightHolder": person, "copyrightYear": 2026, "url": SITE_URL + "/obyemna/",
+       "isPartOf": {"@type": "WebSite", "name": "Конструктор звізд", "url": SITE_URL + "/"}}
+vseo = (f'<meta name="description" content="{V_DESC}">\n'
+        f'<meta name="keywords" content="{V_KEYS}">\n'
+        f'<meta name="author" content="{AUTHOR} ({AUTHOR_LAT})">\n'
+        f'<meta property="og:type" content="website">\n<meta property="og:site_name" content="Конструктор звізд">\n'
+        f'<meta property="og:title" content="{V_TITLE}">\n<meta property="og:description" content="{V_DESC}">\n'
+        f'<meta property="og:locale" content="uk_UA">\n<meta property="og:locale:alternate" content="en_US">\n'
+        f'<meta property="og:image" content="{SITE_URL}/og-image.jpg">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n'
+        f'<meta name="twitter:card" content="summary_large_image">\n<meta name="twitter:image" content="{SITE_URL}/og-image.jpg">\n'
+        f'<link rel="canonical" href="{SITE_URL}/obyemna/">\n<meta property="og:url" content="{SITE_URL}/obyemna/">\n'
+        f'<script type="application/ld+json">{json.dumps(vld, ensure_ascii=False)}</script>\n'
+        '<script data-goatcounter="https://constructorzvizd.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>\n')
+vdoc = (vol.replace("<title>Об'ємна звізда</title>", f"<title>{V_TITLE}</title>", 1)
+           .replace('<meta name="claude:viewport-fit-sides" content="cover">\n', "", 1)
+           .replace("SHARE_URL = ''", f"SHARE_URL = '{SITE_URL}/obyemna/'", 1)
+           .replace("const PVC_OFF = false", "const PVC_OFF = true", 1))
+vdoc = re.sub(r"[ \t]*<!--cnc-->.*?<!--/cnc-->\n?", "", vdoc, flags=re.S)   # розділу для ЧПК на сайті немає
+os.makedirs(os.path.join(NETLIFY, "obyemna"), exist_ok=True)
+open(os.path.join(NETLIFY, "obyemna", "index.html"), "w", encoding="utf-8").write(wrap(vseo, vdoc))
+print("netlify obyemna", os.path.getsize(os.path.join(NETLIFY, "obyemna", "index.html")) // 1024, "KB")
+

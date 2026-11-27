@@ -2,16 +2,6 @@ import math
 from stars import Star
 
 
-def stair(levels):
-    """Уступчастий промінь: рівні висоти (частки від западини) на рівних кроках уздовж променя."""
-    n = len(levels) - 1
-    pts = []
-    for i in range(1, n + 1):
-        t = i / (n + 1)
-        pts += [(t, levels[i - 1] / (1 - t)), (t, levels[i] / (1 - t))]
-    return pts
-
-
 TOWER = [(0.42, 1.42), (0.62, 0.95)]   # промінь-вежа: стіни, шатро, шпиль
 
 # Великі зірки Ø2400, ріжуться на 4 однакові чверті (N кратне 4, шви по западинах)
@@ -41,7 +31,7 @@ BIG = [
     Star('v7', 'Вежа', 12, 1200, 560, profile=TOWER, **BIG_KW, motifs={
         'long': [('hexa', 290, 470, 80), ('dot', 495, 545, 22), ('window', 595, 795, 120),
                  ('rhombus', 830, 930, 70)]}),
-    Star('v8', 'Плахта', 12, 1200, 580, profile=stair([1, 0.8, 0.55, 0.3]), strict=True, **BIG_KW, motifs={
+    Star('v8', 'Плахта', 12, 1200, 580, profile=[], **BIG_KW, motifs={
         'long': [('steprh', 290, 530, 95), ('steprh', 605, 810, 100),
                  ('rhombus', 840, 920, 50)]}),
 ]
@@ -62,7 +52,7 @@ SMALL = [
         'long': [('dropin', 100, 230, 40), ('tulip', 255, 480, 90)]}),
     Star('s6', 'Віконце', 12, 600, 300, profile=TOWER, **dict(SM_KW, seam_margin=14), motifs={
         'long': [('hexa', 105, 255, 30), ('window', 318, 425, 60)]}),
-    Star('s7', 'Ружа', 12, 600, 320, profile=stair([1, 0.8, 0.55, 0.3]), strict=True, **SM_KW, motifs={
+    Star('s7', 'Ружа', 12, 600, 320, profile=[], **SM_KW, motifs={
         'long': [('steprh', 100, 300, 50), ('steprh', 330, 465, 45)]}),
 ]
 
