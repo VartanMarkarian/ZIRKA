@@ -55,6 +55,10 @@ header{display:grid;gap:18px}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .stage .tools{position:absolute;right:14px;top:14px;display:flex;gap:6px;z-index:2;flex-wrap:wrap;justify-content:flex-end}
 .stage .cap{position:absolute;left:18px;bottom:16px;right:18px;font:400 .76rem/1.3 var(--f-mono);color:var(--stage-ink);opacity:.85;pointer-events:none;z-index:2}
+.stage .hlcap{position:absolute;left:14px;bottom:42px;max-width:calc(100% - 28px);z-index:2;font:500 .78rem/1.35 var(--f-mono);color:#fff8ee;background:#c8381f;padding:8px 12px;border-radius:12px;box-shadow:0 6px 18px -6px rgba(0,0,0,.5);pointer-events:none}
+.hlg{display:contents}
+.hint{font-size:.84rem;color:var(--muted);display:flex;gap:8px;align-items:center}
+.hint::before{content:"";width:10px;height:10px;border-radius:50%;background:#ff5a36;box-shadow:0 0 0 3px color-mix(in srgb,#ff5a36 30%,transparent);flex:none}
 .stage .nogl{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--stage-ink)}
 .btn{font:500 .78rem/1 var(--f-mono);padding:9px 14px;border-radius:999px;border:1px solid color-mix(in srgb,var(--stage-ink) 30%,transparent);background:var(--stage-btn);color:var(--stage-ink);cursor:pointer}
 .btn[aria-pressed="true"]{background:var(--stage-ink);color:var(--stage1)}
@@ -100,7 +104,7 @@ input[type="range"]{width:100%;accent-color:var(--red);margin:0}
 .legend i{width:26px;border-top:2px solid}
 .steps{margin:0;padding-left:1.3em;display:grid;gap:10px;max-width:74ch;color:var(--muted)}
 .steps b{color:var(--ink);font-weight:600}
-@media (max-width:960px){.studio,.detail{grid-template-columns:1fr}.stage{position:relative;top:0}}
+@media (max-width:960px){.studio,.detail{grid-template-columns:1fr}.stage{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;height:min(86vw,42vh);aspect-ratio:auto;border-radius:0 0 var(--r-lg) var(--r-lg)}}
 @media (max-width:520px){.row{grid-template-columns:1fr 1fr}}
 </style>
 
@@ -130,47 +134,49 @@ input[type="range"]{width:100%;accent-color:var(--red);margin:0}
         <button class="btn" id="b-rays" type="button" aria-pressed="true">Промені</button>
         <button class="btn" id="b-auto" type="button" aria-pressed="true">Крутити</button>
       </div>
+      <div class="hlcap" id="hlcap" hidden></div>
       <div class="cap" id="cap"></div>
     </div>
 
     <div class="panel">
       <div class="card">
-        <div class="row two">
+        <p class="hint">Наведіть або натисніть на налаштування — на моделі підсвітиться, що воно змінює.</p>
+        <div class="row two" data-hl="ray">
           <label class="field" for="i-a">Основа променя ззовні, мм<input type="number" id="i-a" min="100" max="800" step="0.5"></label>
           <label class="field" for="i-D">Діаметр звізди, мм<input type="number" id="i-D" min="400" max="4000" step="10"></label>
         </div>
-        <p class="desc">Сторона трикутника внизу склеєного променя, від кута до кута ззовні. Діаметр звізди потрібен для моделі й для розмітки брусків під саморізи.</p>
-        <div class="label">Товщина фанери</div>
+        <p class="desc" data-hl="ray">Сторона трикутника внизу склеєного променя, від кута до кута ззовні. Діаметр звізди потрібен для моделі й для розмітки брусків під саморізи.</p>
+        <div class="hlg" data-hl="plate"><div class="label">Товщина фанери</div>
         <div class="chips" id="c-t"></div>
-        <label class="field" for="i-t">Фактична товщина за заміром, мм<input type="number" id="i-t" min="3" max="25" step="0.1"></label>
-        <div class="label">Скіс країв</div>
+        <label class="field" for="i-t">Фактична товщина за заміром, мм<input type="number" id="i-t" min="3" max="25" step="0.1"></label></div>
+        <div class="hlg" data-hl="edge"><div class="label">Скіс країв</div>
         <div class="chips" id="c-mode"></div>
         <p class="desc" id="mode-d"></p>
         <div id="v-box" class="row two">
           <div class="field">Кут V-фрези<div class="chips" id="c-vb"></div></div>
           <label class="field" for="i-over">Глибше за лист, мм<input type="number" id="i-over" min="0" max="2" step="0.1"></label>
-        </div>
-        <div class="label"><label for="i-band">Рамка навколо вікна</label><output id="o-band"></output></div>
+        </div></div>
+        <div class="hlg" data-hl="window"><div class="label"><label for="i-band">Рамка навколо вікна</label><output id="o-band"></output></div>
         <input type="range" id="i-band" min="20" max="90" step="1">
         <div class="label"><label for="i-rr">Заокруглення кутів вікна</label><output id="o-rr"></output></div>
-        <input type="range" id="i-rr" min="0" max="30" step="1">
-        <div class="label"><label for="i-ex">Розібрати модель</label><output id="o-ex"></output></div>
-        <input type="range" id="i-ex" min="0" max="100" step="1" value="0">
+        <input type="range" id="i-rr" min="0" max="30" step="1"></div>
+        <div class="hlg" data-hl="core"><div class="label"><label for="i-ex">Розібрати модель</label><output id="o-ex"></output></div>
+        <input type="range" id="i-ex" min="0" max="100" step="1" value="0"></div>
         <div class="stats" id="stats"></div>
         <div class="warn" id="warn" hidden></div>
       </div>
       <div class="card">
         <h3>Замки між гранями</h3>
-        <div class="chips" id="c-lk"></div>
-        <p class="desc">Замок — маленький кутник із тієї ж фанери. Його руки зігнуті рівно на 138,2°, а шипи входять у пази двох сусідніх граней. Так грані стають на місце без вимірювань, не ковзають уздовж ребра й тримають точний кут, поки схоплюється клей. Пази й замки ріже кінцева фреза, частину замків — просто з вирізів вікон.</p>
+        <div class="chips" id="c-lk" data-hl="lock"></div>
+        <p class="desc" data-hl="lock">Замок — маленький кутник із тієї ж фанери. Його руки зігнуті рівно на 138,2°, а шипи входять у пази двох сусідніх граней. Так грані стають на місце без вимірювань, не ковзають уздовж ребра й тримають точний кут, поки схоплюється клей. Пази й замки ріже кінцева фреза, частину замків — просто з вирізів вікон.</p>
         <div class="row" id="lk-box">
-          <label class="field" for="i-lkX">Паз від краю, мм<input type="number" id="i-lkX" min="4" max="60" step="1"></label>
-          <label class="field" for="i-lkL">Шип, мм<input type="number" id="i-lkL" min="6" max="60" step="1"></label>
-          <label class="field" for="i-lkW">Рука замка, мм<input type="number" id="i-lkW" min="6" max="40" step="1"></label>
-          <label class="field" for="i-clr">Паз ширший, мм<input type="number" id="i-clr" min="0" max="1" step="0.05"></label>
-          <label class="field" for="i-lkSpare">Запасних, шт<input type="number" id="i-lkSpare" min="0" max="20" step="1"></label>
+          <label class="field" for="i-lkX" data-hl="slot">Паз від краю, мм<input type="number" id="i-lkX" min="4" max="60" step="1"></label>
+          <label class="field" for="i-lkL" data-hl="slot">Шип, мм<input type="number" id="i-lkL" min="6" max="60" step="1"></label>
+          <label class="field" for="i-lkW" data-hl="lock">Рука замка, мм<input type="number" id="i-lkW" min="6" max="40" step="1"></label>
+          <label class="field" for="i-clr" data-hl="slot">Паз ширший, мм<input type="number" id="i-clr" min="0" max="1" step="0.05"></label>
+          <label class="field" for="i-lkSpare" data-hl="lock">Запасних, шт<input type="number" id="i-lkSpare" min="0" max="20" step="1"></label>
         </div>
-        <label class="toggle" for="i-lkWin"><input type="checkbox" id="i-lkWin"> Вирізати замки з вирізів вікон</label>
+        <label class="toggle" for="i-lkWin" data-hl="lock"><input type="checkbox" id="i-lkWin"> Вирізати замки з вирізів вікон</label>
       </div>
       <div class="card">
         <h3>Розкрій</h3>
@@ -181,18 +187,18 @@ input[type="range"]{width:100%;accent-color:var(--red);margin:0}
           <label class="field" for="i-sh">Довжина листа, мм<input type="number" id="i-sh" min="200" max="4000" step="10"></label>
         </div>
         <div class="row">
-          <label class="field" for="i-n">Граней, шт<input type="number" id="i-n" min="1" max="60" step="1"></label>
+          <label class="field" for="i-n" data-hl="plate">Граней, шт<input type="number" id="i-n" min="1" max="60" step="1"></label>
           <label class="field" for="i-gap">Зазор, мм<input type="number" id="i-gap" min="0" max="40" step="1"></label>
           <label class="field" for="i-edge">Поле, мм<input type="number" id="i-edge" min="0" max="60" step="1"></label>
         </div>
         <div class="row">
           <label class="field" for="i-tool">Кінцева фреза, мм<input type="number" id="i-tool" min="1" max="20" step="0.5"></label>
-          <label class="field" for="i-cl">Ядро глибше, мм<input type="number" id="i-cl" min="0" max="20" step="0.5"></label>
-          <label class="field" for="i-blk">Брусок, мм<input type="number" id="i-blk" min="0" max="60" step="1"></label>
+          <label class="field" for="i-cl" data-hl="core">Ядро глибше, мм<input type="number" id="i-cl" min="0" max="20" step="0.5"></label>
+          <label class="field" for="i-blk" data-hl="block">Брусок, мм<input type="number" id="i-blk" min="0" max="60" step="1"></label>
         </div>
-        <label class="toggle" for="i-mark"><input type="checkbox" id="i-mark"> Гравіювати розмітку брусків</label>
-        <div class="label">Фанера (для ваги)</div>
-        <div class="chips" id="c-ply"></div>
+        <label class="toggle" for="i-mark" data-hl="block"><input type="checkbox" id="i-mark"> Гравіювати розмітку брусків</label>
+        <div class="hlg" data-hl="plate"><div class="label">Фанера (для ваги)</div>
+        <div class="chips" id="c-ply"></div></div>
       </div>
     </div>
   </div>
@@ -626,58 +632,78 @@ function init3D(){
   let last = performance.now();
   const loop = now => { const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (P.auto && !drag){ world.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dt * 0.35)); V3.dirty = true; }
-    if (V3.dirty){ placeCam(); r.render(scene, cam); V3.dirty = false; }
+    if (V3.dirty){ V3.dirty = false; placeCam(); r.render(scene, cam); }
     requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
 }
-function placeCam(){ const R = (P.rays ? P.D / 2 : V3.rCirc || 300) * 1.08 * (V3.zoom || 1), d = R / Math.sin(15 * DEG) / Math.min(1, V3.cam.aspect);
+// камера плавно наближається до ядра, коли підсвічено його частину, і віддаляється до всієї звізди
+function camTarget(){ const core = V3.rCirc || 300, star = P.D / 2; return (V3.hl ? (V3.hl === 'ray' ? star : core * 1.15) : (P.rays ? star : core)) * 1.08 * (V3.zoom || 1); }
+function placeCam(){ const T = camTarget(); V3.camR = V3.camR ? V3.camR + (T - V3.camR) * 0.14 : T; if (Math.abs(T - V3.camR) > T * 0.002) V3.dirty = 2;
+  const d = V3.camR / Math.sin(15 * DEG) / Math.min(1, V3.cam.aspect);
   V3.cam.position.set(0, 0, d); V3.cam.near = d / 20; V3.cam.far = d * 4; V3.cam.updateProjectionMatrix(); }
 // грань у власних координатах: лице z=0, зворот z=−t, перша вершина вгорі (вісь y догори)
-function plateGeometry(g){
-  const top = tri(g.top, 0, 0, 90).map(q => [q[0], q[1]]), bot = tri(g.bot, 0, 0, 90).map(q => [q[0], q[1]]);
-  const holes = [], t = P.t, pos = [];
-  if (g.win > 0) holes.push(roundPts(g.win, g.rr, 90));
-  partLines(g, 0, 0, 90).slots.forEach(r => holes.push(r));
+function plateParts(g){
+  const top = tri(g.top, 0, 0, 90).map(q => [q[0], q[1]]), bot = tri(g.bot, 0, 0, 90).map(q => [q[0], q[1]]), t = P.t;
+  const hw = g.win > 0 ? [roundPts(g.win, g.rr, 90)] : [], hs = partLines(g, 0, 0, 90).slots, holes = hw.concat(hs);
   const v2 = a => a.map(q => new THREE.Vector2(q[0], q[1]));
-  const face = (outer, z) => { const all = outer.concat(...holes); THREE.ShapeUtils.triangulateShape(v2(outer), holes.map(v2)).forEach(f => f.forEach(i => pos.push(all[i][0], all[i][1], z))); };
-  face(top, 0); face(bot, -t);
-  const quad = (a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
-  for (let i = 0; i < 3; i++){ const j = (i + 1) % 3; quad([...top[i], 0], [...top[j], 0], [...bot[j], -t], [...bot[i], -t]); }
-  holes.forEach(hl => { for (let i = 0; i < hl.length; i++){ const j = (i + 1) % hl.length; quad([...hl[i], 0], [...hl[j], 0], [...hl[j], -t], [...hl[i], -t]); } });
-  const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geom.computeVertexNormals();
-  return geom;
+  const face = (outer, z, pos) => { const all = outer.concat(...holes); THREE.ShapeUtils.triangulateShape(v2(outer), holes.map(v2)).forEach(f => f.forEach(i => pos.push(all[i][0], all[i][1], z))); };
+  const quad = (pos, a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+  const walls = (loops, pos) => loops.forEach(hl => { for (let i = 0; i < hl.length; i++){ const j = (i + 1) % hl.length; quad(pos, [...hl[i], 0], [...hl[j], 0], [...hl[j], -t], [...hl[i], -t]); } });
+  const mk = pos => { if (!pos.length) return null; const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geom.computeVertexNormals(); return geom; };
+  const faces = [], bev = [], win = [], slot = [];
+  face(top, 0, faces); face(bot, -t, faces);
+  for (let i = 0; i < 3; i++){ const j = (i + 1) % 3; quad(bev, [...top[i], 0], [...top[j], 0], [...bot[j], -t], [...bot[i], -t]); }
+  walls(hw, win); walls(hs, slot);
+  return {plate: mk(faces), edge: mk(bev), window: mk(win), slot: mk(slot)};
 }
 function rayGeometry(g){
   const b = tri(P.a, 0, 0, 90).map(q => [q[0], q[1], P.cl]), apex = [0, 0, P.cl + g.H], pos = [];
   for (let i = 0; i < 3; i++){ const j = (i + 1) % 3; pos.push(...b[i], ...b[j], ...apex); }
   const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geom.computeVertexNormals(); return geom;
 }
+// що підсвічувати на моделі для кожного налаштування
+const HLMAP = {
+  ray:    {parts: ['ray'], txt: g => `Промені: основа ${f1(P.a)} мм, висота ${f0(g.H)} мм над гранню`},
+  plate:  {parts: ['plate', 'edge', 'window', 'slot'], txt: () => `20 граней з фанери ${f1(P.t)} мм`},
+  edge:   {parts: ['edge'], txt: () => `Скошені краї: тут сходяться сусідні грані, скіс ${f1(TH / DEG)}°`},
+  window: {parts: ['window'], txt: g => g.win > 0 ? `Вікна ${f0(g.win)} мм у рамці ${f0(P.band)} мм` : 'Вікон немає'},
+  slot:   {parts: ['slot', 'lock'], txt: () => P.lk ? `Пази й шипи замків: паз ${f1(P.t + P.clr)} × ${f0(P.lkL)} мм за ${f0(P.lkX)} мм від краю` : 'Замків немає'},
+  lock:   {parts: ['lock'], txt: () => P.lk ? `Замки: ${P.lk} на кожне з 30 ребер, ${30 * P.lk} шт + ${P.lkSpare} запасні` : 'Замків немає'},
+  block:  {parts: ['block'], txt: () => P.blk > 0 ? `Бруски ${f0(P.blk)}×20×40 мм під саморізи: по 3 на грань, 60 шт` : 'Брусків немає'},
+  core:   {parts: ['plate', 'edge', 'window', 'slot', 'lock', 'block'], txt: g => `Ядро: між протилежними гранями ${f1(2 * g.rIn)} мм`}
+};
+const LINE = {ray: 0xc3262e};
 function build3D(g){
   if (!V3.world) return;
   const w = V3.world; while (w.children.length){ const c = w.children.pop(); c.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-  const pg = plateGeometry(g), eg = new THREE.EdgesGeometry(pg, 25), rg = rayGeometry(g), reg = new THREE.EdgesGeometry(rg);
-  const mWood = new THREE.MeshStandardMaterial({color: 0xd8b47e, roughness: 0.8, flatShading: true, side: THREE.DoubleSide});
-  const mEdge = new THREE.LineBasicMaterial({color: 0x5b3a22});
-  const mRay = new THREE.MeshStandardMaterial({color: 0xf4ece0, roughness: 0.6, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, flatShading: true});
-  const mRayE = new THREE.LineBasicMaterial({color: 0xc3262e, transparent: true, opacity: 0.55});
+  const parts = plateParts(g), rg = rayGeometry(g), M = V3.M = {}, LN = V3.LN = {};
+  const mat = (k, color, opacity = 1) => {
+    M[k] = new THREE.MeshStandardMaterial({color, roughness: 0.8, flatShading: true, side: THREE.DoubleSide, transparent: opacity < 1, opacity, depthWrite: opacity === 1});
+    M[k].userData.base = {color, opacity};
+    LN[k] = new THREE.LineBasicMaterial({color: LINE[k] || 0x5b3a22, transparent: true, opacity: k === 'ray' ? 0.55 : 1});
+  };
+  mat('plate', 0xd8b47e); mat('edge', 0xc8955a); mat('window', 0xd8b47e); mat('slot', 0xd8b47e); mat('lock', 0xb5651d); mat('block', 0x9c6b3c); mat('ray', 0xf4ece0, 0.22);
+  const E = {}; for (const k in parts) if (parts[k]) E[k] = new THREE.EdgesGeometry(parts[k], 25);
+  const rE = new THREE.EdgesGeometry(rg), bg = P.blk > 0 ? new THREE.BoxGeometry(40, 20, P.blk) : null, bE = bg && new THREE.EdgesGeometry(bg);
   const ico = new THREE.IcosahedronGeometry(g.A * K_OUT, 0), p = ico.attributes.position, ex = (+$('#i-ex').value || 0) / 100 * g.rIn * 0.6;
-  V3.rCirc = g.A * K_OUT;
+  V3.rCirc = g.A * K_OUT; V3.rays = [];
+  const rb = g.top / (2 * S3) - g.mark - 10;   // середина бруска від центру грані
   for (let f = 0; f < p.count / 3; f++){
     const V = [0, 1, 2].map(k => new THREE.Vector3().fromBufferAttribute(p, f * 3 + k));
     const c = V[0].clone().add(V[1]).add(V[2]).multiplyScalar(1 / 3), n = c.clone().normalize();
     const e2 = V[0].clone().sub(c).normalize(), e1 = new THREE.Vector3().crossVectors(e2, n);
-    const m = new THREE.Matrix4().makeBasis(e1, e2, n).setPosition(c.clone().addScaledVector(n, ex));
-    const grp = new THREE.Group(); grp.matrixAutoUpdate = false; grp.matrix.copy(m);
-    grp.add(new THREE.Mesh(pg, mWood), new THREE.LineSegments(eg, mEdge));
-    if (P.rays){ const rm = new THREE.Mesh(rg, mRay); rm.renderOrder = 2; const re = new THREE.LineSegments(reg, mRayE); rm.position.z = re.position.z = ex * 0.6; grp.add(rm, re); }
+    const grp = new THREE.Group(); grp.matrixAutoUpdate = false; grp.matrix.makeBasis(e1, e2, n).setPosition(c.clone().addScaledVector(n, ex));
+    for (const k in parts) if (parts[k]) grp.add(new THREE.Mesh(parts[k], M[k]), new THREE.LineSegments(E[k], LN[k]));
+    if (bg) for (const a of [150, 270, 30]){ const ar = a * DEG, b = new THREE.Mesh(bg, M.block), be = new THREE.LineSegments(bE, LN.block);
+      for (const o of [b, be]){ o.position.set(rb * Math.cos(ar), rb * Math.sin(ar), P.blk / 2); o.rotation.z = ar - Math.PI / 2; } grp.add(b, be); }
+    const rm = new THREE.Mesh(rg, M.ray), re = new THREE.LineSegments(rE, LN.ray); rm.renderOrder = 2; rm.position.z = re.position.z = ex * 0.6 + (bg ? 0 : 0);
+    const ray = new THREE.Group(); ray.add(rm, re); grp.add(ray); V3.rays.push(ray);
     w.add(grp);
   }
-  // замки на ребрах
   if (g.lk){
     const sh = new THREE.Shape(g.lk.poly.map(q => new THREE.Vector2(q[0], q[1])));
     const lg = new THREE.ExtrudeGeometry(sh, {depth: P.t, bevelEnabled: false}); lg.translate(0, 0, -P.t / 2);
-    const leg = new THREE.EdgesGeometry(lg, 25), mLock = new THREE.MeshStandardMaterial({color: 0xb5651d, roughness: 0.75, flatShading: true, side: THREE.DoubleSide});
-    const seen = new Set(), key = v => v.toArray().map(x => x.toFixed(2)).join(',');
+    const leg = new THREE.EdgesGeometry(lg, 25), seen = new Set(), key = v => v.toArray().map(x => x.toFixed(2)).join(',');
     for (let f = 0; f < p.count / 3; f++) for (let k = 0; k < 3; k++){
       const U = new THREE.Vector3().fromBufferAttribute(p, f * 3 + k), W = new THREE.Vector3().fromBufferAttribute(p, f * 3 + (k + 1) % 3);
       const id = [key(U), key(W)].sort().join('|'); if (seen.has(id)) continue; seen.add(id);
@@ -685,12 +711,27 @@ function build3D(g){
       const I = mid.clone().addScaledVector(mh, -P.t / Math.cos(TH) + ex);
       lkFracs().forEach(fr => { const grp = new THREE.Group(); grp.matrixAutoUpdate = false;
         grp.matrix.makeBasis(X, mh, e).setPosition(I.clone().addScaledVector(e, fr * g.top));
-        grp.add(new THREE.Mesh(lg, mLock), new THREE.LineSegments(leg, mEdge)); w.add(grp); });
+        grp.add(new THREE.Mesh(lg, M.lock), new THREE.LineSegments(leg, LN.lock)); w.add(grp); });
     }
   }
-  ico.dispose(); V3.dirty = true;
+  ico.dispose(); V3.g = g; applyHL();
 }
-
+// підсвічена частина яскрава, решта напівпрозора
+function applyHL(){
+  if (!V3.M) return;
+  const H = V3.hl && HLMAP[V3.hl], on = H ? H.parts : null;
+  for (const k in V3.M){
+    const m = V3.M[k], b = m.userData.base, l = V3.LN[k], lit = on && on.includes(k);
+    m.color.setHex(lit ? 0xff5a36 : b.color); m.emissive.setHex(lit ? 0x5a1200 : 0);
+    m.opacity = lit ? (k === 'ray' ? 0.6 : 1) : on ? (k === 'ray' ? 0.04 : 0.14) : b.opacity;
+    m.transparent = m.opacity < 1; m.depthWrite = !m.transparent; m.needsUpdate = true;
+    l.color.setHex(lit ? 0xffd27a : LINE[k] || 0x5b3a22); l.opacity = lit ? 1 : on ? 0.12 : (k === 'ray' ? 0.55 : 1);
+  }
+  (V3.rays || []).forEach(r => r.visible = P.rays || !!(on && on.includes('ray')));
+  const cap = $('#hlcap'); cap.hidden = !H; if (H && V3.g) cap.textContent = H.txt(V3.g);
+  V3.dirty = true;
+}
+function setHL(k){ k = k && HLMAP[k] ? k : null; if (V3.hl === k) return; V3.hl = k; applyHL(); }
 /* ================= інтерфейс ================= */
 function chips(el, items, cur, on){
   el.innerHTML = items.map(([v, t, s]) => `<button type="button" class="chip" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${t}${s ? `<small>${s}</small>` : ''}</button>`).join('');
@@ -785,6 +826,14 @@ function bind(){
   $('#b-auto').addEventListener('click', () => set({auto: !P.auto}));
   $('#dl-dxf').addEventListener('click', dlDXF); $('#dl-one').addEventListener('click', dlOne);
   $('#dl-svg').addEventListener('click', dlSVG); $('#dl-txt').addEventListener('click', dlTXT);
+  // підсвічування: наведення мишею — поки курсор над налаштуванням, натискання чи фокус — до наступного вибору
+  const panel = $('.panel'); let sticky = null;
+  const pick = e => { const el = e.target.closest && e.target.closest('[data-hl]'); return el && panel.contains(el) ? el.dataset.hl : null; };
+  panel.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') setHL(pick(e) || sticky); });
+  panel.addEventListener('pointerleave', () => setHL(sticky));
+  panel.addEventListener('pointerdown', e => { sticky = pick(e); setHL(sticky); });
+  panel.addEventListener('focusin', e => { const k = pick(e); if (k){ sticky = k; setHL(k); } });
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('.panel, .stage')){ sticky = null; setHL(null); } });
   const dark = matchMedia('(prefers-color-scheme: dark)');
   const showTheme = () => { const t = document.documentElement.dataset.theme || (dark.matches ? 'dark' : 'light'); $$('.theme button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)); };
   $$('.theme button').forEach(b => b.addEventListener('click', () => { document.documentElement.dataset.theme = b.dataset.t; try{ localStorage.setItem('k-theme', b.dataset.t); }catch(e){} showTheme(); }));
