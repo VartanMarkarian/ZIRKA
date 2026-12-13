@@ -345,3 +345,10 @@ os.makedirs(os.path.join(NETLIFY, "obyemna"), exist_ok=True)
 open(os.path.join(NETLIFY, "obyemna", "index.html"), "w", encoding="utf-8").write(wrap(vseo, vdoc))
 print("netlify obyemna", os.path.getsize(os.path.join(NETLIFY, "obyemna", "index.html")) // 1024, "KB")
 
+
+# ядро-ікосаедр під промені об'ємної звізди: лише для ЧПК, тож на Netlify його немає
+core = open(os.path.join(HERE, "yadro.html"), encoding="utf-8").read()
+open(os.path.join(PROJ, "yadro.html"), "w", encoding="utf-8").write(core)   # для посилання claude.ai
+os.makedirs(os.path.join(OUT, "yadro"), exist_ok=True)
+open(os.path.join(OUT, "yadro", "index.html"), "w", encoding="utf-8").write(wrap('<meta name="robots" content="noindex">\n', core))
+print("yadro", os.path.getsize(os.path.join(OUT, "yadro", "index.html")) // 1024, "KB")

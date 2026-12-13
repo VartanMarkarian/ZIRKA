@@ -1,0 +1,796 @@
+<meta charset="utf-8">
+<title>Ядро звізди</title>
+<script>/* тема та сама, що в конструкторі звізд: спершу темна, світла — якщо її обрали */ try{ document.documentElement.dataset.theme = localStorage.getItem('k-theme') === 'light' ? 'light' : 'dark'; }catch(e){ document.documentElement.dataset.theme = 'dark'; }</script>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arsenal:wght@700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+/* Ядро-ікосаедр під промені об'ємної звізди: 20 граней з фанери зі скосом і вікнами */
+:root{
+  --paper:#f4efe7; --panel:#fffcf7; --panel2:#ece3d6; --ink:#3a2417; --muted:#7d6a5c; --line:#e1d6c7;
+  --red:#a8232b; --ochre:#c3860f; --on-red:#fff8ee; --blue:#2c5aa0; --green:#2f7a3a;
+  --stage1:#fffaf1; --stage2:#ead7b6; --stage-ink:#5b3a22; --stage-btn:rgba(255,250,240,.75); --stage-shadow:rgba(120,70,20,.28); --h1:#c06a12;
+  --f-display:"Arsenal", "Segoe UI", Arial, sans-serif;
+  --f-body:"IBM Plex Sans", "Segoe UI", Roboto, Arial, sans-serif;
+  --f-mono:"IBM Plex Mono", Consolas, "Courier New", monospace;
+  --r-lg:20px; --r-md:14px; --shadow:0 1px 2px rgba(40,25,10,.06),0 8px 28px rgba(40,25,10,.08);
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#241712; --panel:#311f18; --panel2:#3c271e; --ink:#f6ebdc; --muted:#c9b29c; --line:#4d3326;
+  --red:#e2585f; --ochre:#f0b33a; --on-red:#1a0f0b; --blue:#7ea6e6; --green:#7cc68a; --stage1:#7a2f25; --stage2:#2c1210; --stage-ink:#eadbc5; --stage-btn:rgba(20,12,8,.45); --stage-shadow:rgba(20,10,4,.55); --h1:#f0b33a; --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#241712; --panel:#311f18; --panel2:#3c271e; --ink:#f6ebdc; --muted:#c9b29c; --line:#4d3326;
+  --red:#e2585f; --ochre:#f0b33a; --on-red:#1a0f0b; --blue:#7ea6e6; --green:#7cc68a; --stage1:#7a2f25; --stage2:#2c1210; --stage-ink:#eadbc5; --stage-btn:rgba(20,12,8,.45); --stage-shadow:rgba(20,10,4,.55); --h1:#f0b33a; --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);
+  color-scheme:dark}
+body{background:var(--paper);color:var(--ink);font:400 16px/1.55 var(--f-body)}
+[hidden]{display:none!important}
+.wrap{max-width:1280px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 72px;display:grid;gap:56px}
+h1,h2{font-family:var(--f-display);font-weight:700;text-wrap:balance;margin:0;line-height:1.02;letter-spacing:-.01em}
+h1{font-size:clamp(2.6rem,7vw,5.2rem);color:var(--h1)}
+h1 em{font-style:normal;color:var(--red)}
+h2{font-size:clamp(1.7rem,3.6vw,2.6rem)}
+h3{margin:0;font-family:var(--f-mono);font-weight:500;font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+p{margin:0}
+.eyebrow{display:flex;align-items:center;gap:8px;font:500 .76rem/1.2 var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--red)}
+.eyebrow::before{content:"";width:9px;height:9px;background:currentColor;transform:rotate(45deg);flex:none}
+.lead{max-width:62ch;color:var(--muted);font-size:1.06rem}
+header{display:grid;gap:18px}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.toggles{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.theme,.kind{display:flex;gap:4px;padding:4px;background:var(--panel2);border-radius:999px}
+.theme button,.kind a{border:0;background:transparent;padding:8px 14px;border-radius:999px;font:600 .82rem/1 var(--f-body);color:var(--muted);cursor:pointer;text-decoration:none}
+.theme button[aria-pressed="true"],.kind a[aria-current="page"]{background:linear-gradient(135deg,var(--ochre),var(--red));color:#fff8ee}
+.kind a:not([aria-current]):hover{color:var(--ink)}
+.sec{display:grid;gap:22px}
+.sec-head{display:grid;gap:10px;max-width:72ch}
+.sec-head p{color:var(--muted)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:18px;display:grid;gap:14px;min-width:0;box-shadow:var(--shadow)}
+.studio{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:28px;align-items:start}
+.stage{position:sticky;top:max(14px,env(safe-area-inset-top,0px));aspect-ratio:1;max-width:100%;border-radius:var(--r-lg);overflow:hidden;touch-action:none;cursor:grab;user-select:none;
+  background:radial-gradient(circle at 50% 44%,var(--stage1),var(--stage2) 72%);box-shadow:0 30px 60px -20px var(--stage-shadow)}
+.stage:active{cursor:grabbing}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage .tools{position:absolute;right:14px;top:14px;display:flex;gap:6px;z-index:2;flex-wrap:wrap;justify-content:flex-end}
+.stage .cap{position:absolute;left:18px;bottom:16px;right:18px;font:400 .76rem/1.3 var(--f-mono);color:var(--stage-ink);opacity:.85;pointer-events:none;z-index:2}
+.stage .nogl{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--stage-ink)}
+.btn{font:500 .78rem/1 var(--f-mono);padding:9px 14px;border-radius:999px;border:1px solid color-mix(in srgb,var(--stage-ink) 30%,transparent);background:var(--stage-btn);color:var(--stage-ink);cursor:pointer}
+.btn[aria-pressed="true"]{background:var(--stage-ink);color:var(--stage1)}
+.panel{display:grid;gap:16px;min-width:0}
+.label{font:500 .74rem/1.2 var(--f-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;gap:10px}
+.label output{color:var(--ink);text-transform:none;letter-spacing:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:500 .86rem/1.1 var(--f-body);padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;text-align:left}
+.chip small{display:block;font:500 .68rem/1.2 var(--f-mono);color:var(--muted)}
+.chip:hover{border-color:color-mix(in srgb,var(--ink) 35%,var(--line))}
+.chip[aria-pressed="true"]{background:linear-gradient(135deg,color-mix(in srgb,var(--ochre) 38%,var(--panel)),color-mix(in srgb,var(--red) 22%,var(--panel)));border-color:var(--red);font-weight:600}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
+.row.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+input[type="number"]{box-sizing:border-box;font:inherit;font-size:.9rem;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px 10px;width:100%;min-width:0;font-variant-numeric:tabular-nums}
+.field{display:grid;gap:5px;min-width:0;font-size:.8rem;color:var(--muted)}
+input[type="range"]{width:100%;accent-color:var(--red);margin:0}
+.toggle{display:flex;align-items:center;gap:9px;font-size:.9rem;cursor:pointer;width:fit-content}
+.toggle input{width:18px;height:18px;accent-color:var(--red);margin:0}
+:is(button,input,a):focus-visible{outline:2px solid var(--ochre);outline-offset:2px}
+.desc{font-size:.9rem;max-width:64ch;color:var(--muted)}
+.desc b{font-weight:600;color:var(--ink)}
+.stats{display:flex;flex-wrap:wrap;gap:8px}
+.stats span{font:500 .78rem/1 var(--f-mono);padding:8px 11px;border:1px solid var(--line);border-radius:999px;background:var(--panel2);font-variant-numeric:tabular-nums}
+.warn{font-size:.88rem;color:var(--red);margin:0;display:grid;gap:4px}
+.note{font-size:.88rem;color:var(--muted);border-left:3px solid var(--ochre);padding:6px 0 6px 12px;max-width:66ch}
+.dl{display:flex;flex-wrap:wrap;gap:10px}
+.primary{font:600 .95rem/1 var(--f-body);padding:14px 22px;border-radius:999px;border:0;background:var(--red);color:var(--on-red);cursor:pointer}
+.secondary{font:600 .9rem/1 var(--f-body);padding:12px 18px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.drawing{background:#fffdf8;border-radius:var(--r-md);padding:12px;min-width:0}
+.drawing svg{width:100%;height:auto;display:block}
+.nums{overflow-x:auto}
+.nums table{border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
+.nums td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.nums td:last-child{text-align:right;white-space:nowrap;font-family:var(--f-mono);font-size:.84rem}
+.nums tr.key td{font-weight:600}
+.sheets{min-width:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:18px;background:var(--panel2);border-radius:var(--r-lg);padding:22px;align-items:start}
+.sheets figure{margin:0;display:grid;gap:8px;justify-items:center;min-width:0}
+.sheets svg{width:100%;height:auto;display:block;background:#fff;box-shadow:0 12px 26px -12px rgba(30,15,5,.45);border-radius:2px}
+.sheets figcaption{font:500 .74rem/1.3 var(--f-mono);color:var(--muted);text-align:center}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.84rem;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend i{width:26px;border-top:2px solid}
+.steps{margin:0;padding-left:1.3em;display:grid;gap:10px;max-width:74ch;color:var(--muted)}
+.steps b{color:var(--ink);font-weight:600}
+@media (max-width:960px){.studio,.detail{grid-template-columns:1fr}.stage{position:relative;top:0}}
+@media (max-width:520px){.row{grid-template-columns:1fr 1fr}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="topbar">
+      <div class="eyebrow">Конструктор звізд · ЧПК</div>
+      <nav class="kind" aria-label="Сторінки конструктора">
+        <a href="../">Плоска</a>
+        <a href="../obyemna/">Об'ємна</a>
+        <a href="./" aria-current="page">Ядро</a>
+      </nav>
+      <div class="toggles">
+        <div class="theme" role="group" aria-label="Тема сторінки">
+          <button type="button" data-t="light" aria-pressed="false">Світла</button>
+          <button type="button" data-t="dark" aria-pressed="false">Темна</button>
+        </div>
+      </div>
+    </div>
+    <h1>Ядро <em>звізди</em></h1>
+    <p class="lead">Ікосаедр із фанери, на який ставлять 20 променів об'ємної звізди: кожен промінь стає основою на свою грань. Краї граней фрезеруються під кут, тож ядро збирається одразу рівно, а вікна в центрі роблять його легким і дають просунути руку всередину. Задайте розмір основи променя й товщину фанери, і конструктор порахує скоси й розкладе грані на листі для ЧПК.</p>
+  </header>
+
+  <div class="studio">
+    <div class="stage" id="stage">
+      <div class="tools">
+        <button class="btn" id="b-rays" type="button" aria-pressed="true">Промені</button>
+        <button class="btn" id="b-auto" type="button" aria-pressed="true">Крутити</button>
+      </div>
+      <div class="cap" id="cap"></div>
+    </div>
+
+    <div class="panel">
+      <div class="card">
+        <div class="row two">
+          <label class="field" for="i-a">Основа променя ззовні, мм<input type="number" id="i-a" min="100" max="800" step="0.5"></label>
+          <label class="field" for="i-D">Діаметр звізди, мм<input type="number" id="i-D" min="400" max="4000" step="10"></label>
+        </div>
+        <p class="desc">Сторона трикутника внизу склеєного променя, від кута до кута ззовні. Діаметр звізди потрібен для моделі й для розмітки брусків під саморізи.</p>
+        <div class="label">Товщина фанери</div>
+        <div class="chips" id="c-t"></div>
+        <label class="field" for="i-t">Фактична товщина за заміром, мм<input type="number" id="i-t" min="3" max="25" step="0.1"></label>
+        <div class="label">Скіс країв</div>
+        <div class="chips" id="c-mode"></div>
+        <p class="desc" id="mode-d"></p>
+        <div id="v-box" class="row two">
+          <div class="field">Кут V-фрези<div class="chips" id="c-vb"></div></div>
+          <label class="field" for="i-over">Глибше за лист, мм<input type="number" id="i-over" min="0" max="2" step="0.1"></label>
+        </div>
+        <div class="label"><label for="i-band">Рамка навколо вікна</label><output id="o-band"></output></div>
+        <input type="range" id="i-band" min="20" max="90" step="1">
+        <div class="label"><label for="i-rr">Заокруглення кутів вікна</label><output id="o-rr"></output></div>
+        <input type="range" id="i-rr" min="0" max="30" step="1">
+        <div class="label"><label for="i-ex">Розібрати модель</label><output id="o-ex"></output></div>
+        <input type="range" id="i-ex" min="0" max="100" step="1" value="0">
+        <div class="stats" id="stats"></div>
+        <div class="warn" id="warn" hidden></div>
+      </div>
+      <div class="card">
+        <h3>Замки між гранями</h3>
+        <div class="chips" id="c-lk"></div>
+        <p class="desc">Замок — маленький кутник із тієї ж фанери. Його руки зігнуті рівно на 138,2°, а шипи входять у пази двох сусідніх граней. Так грані стають на місце без вимірювань, не ковзають уздовж ребра й тримають точний кут, поки схоплюється клей. Пази й замки ріже кінцева фреза, частину замків — просто з вирізів вікон.</p>
+        <div class="row" id="lk-box">
+          <label class="field" for="i-lkX">Паз від краю, мм<input type="number" id="i-lkX" min="4" max="60" step="1"></label>
+          <label class="field" for="i-lkL">Шип, мм<input type="number" id="i-lkL" min="6" max="60" step="1"></label>
+          <label class="field" for="i-lkW">Рука замка, мм<input type="number" id="i-lkW" min="6" max="40" step="1"></label>
+          <label class="field" for="i-clr">Паз ширший, мм<input type="number" id="i-clr" min="0" max="1" step="0.05"></label>
+          <label class="field" for="i-lkSpare">Запасних, шт<input type="number" id="i-lkSpare" min="0" max="20" step="1"></label>
+        </div>
+        <label class="toggle" for="i-lkWin"><input type="checkbox" id="i-lkWin"> Вирізати замки з вирізів вікон</label>
+      </div>
+      <div class="card">
+        <h3>Розкрій</h3>
+        <div class="label">Лист</div>
+        <div class="chips" id="c-sheet"></div>
+        <div class="row two" id="own-box" hidden>
+          <label class="field" for="i-sw">Ширина листа, мм<input type="number" id="i-sw" min="200" max="4000" step="10"></label>
+          <label class="field" for="i-sh">Довжина листа, мм<input type="number" id="i-sh" min="200" max="4000" step="10"></label>
+        </div>
+        <div class="row">
+          <label class="field" for="i-n">Граней, шт<input type="number" id="i-n" min="1" max="60" step="1"></label>
+          <label class="field" for="i-gap">Зазор, мм<input type="number" id="i-gap" min="0" max="40" step="1"></label>
+          <label class="field" for="i-edge">Поле, мм<input type="number" id="i-edge" min="0" max="60" step="1"></label>
+        </div>
+        <div class="row">
+          <label class="field" for="i-tool">Кінцева фреза, мм<input type="number" id="i-tool" min="1" max="20" step="0.5"></label>
+          <label class="field" for="i-cl">Ядро глибше, мм<input type="number" id="i-cl" min="0" max="20" step="0.5"></label>
+          <label class="field" for="i-blk">Брусок, мм<input type="number" id="i-blk" min="0" max="60" step="1"></label>
+        </div>
+        <label class="toggle" for="i-mark"><input type="checkbox" id="i-mark"> Гравіювати розмітку брусків</label>
+        <div class="label">Фанера (для ваги)</div>
+        <div class="chips" id="c-ply"></div>
+      </div>
+    </div>
+  </div>
+
+  <section class="sec">
+    <div class="sec-head">
+      <div class="eyebrow">Одна грань</div>
+      <h2>Грань і скіс</h2>
+      <p>Усі 20 граней однакові, тож неважливо, яка куди стане. Лице грані дивиться назовні, на ньому стоїть промінь; зворот менший, бо краї скошені всередину.</p>
+    </div>
+    <div class="detail">
+      <div class="card">
+        <div class="drawing" id="d-plate"></div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="card">
+        <div class="drawing" id="d-sect"></div>
+        <div class="nums" id="nums"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head">
+      <div class="eyebrow">ЧПК</div>
+      <h2>Розкрій на листі</h2>
+      <p>Грані стоять рядами, вершиною то вгору, то вниз. Лице кожної грані — зверху, фреза скошує край згори вниз. Вікна вирізайте першими, кінцевою фрезою наскрізь, а вже потім обрізайте грань по контуру.</p>
+    </div>
+    <div class="sheets" id="sheets"></div>
+    <div class="card">
+      <div class="dl">
+        <button class="primary" id="dl-dxf" type="button">DXF усіх листів</button>
+        <button class="secondary" id="dl-one" type="button">DXF однієї грані</button>
+        <button class="secondary" id="dl-svg" type="button">SVG</button>
+        <button class="secondary" id="dl-txt" type="button">Паспорт TXT</button>
+      </div>
+      <p class="note" id="dl-note" hidden></p>
+      <p class="desc">Шари в DXF: <b>V_FREZA</b> — шлях вершини V-фрези на глибину, вказану в паспорті; <b>CUT</b> — контур для кінцевої фрези, якщо скіс не фрезою; <b>VIKNO</b> — вікна наскрізь; <b>ROZMITKA</b> — гравіювання 0,5 мм під бруски; <b>LYCE</b> і <b>ZVOROT</b> — контури лиця й звороту для перевірки, їх не фрезерують.</p>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head">
+      <div class="eyebrow">Збирання</div>
+      <h2>Як зібрати ядро</h2>
+    </div>
+    <ol class="steps" id="steps"></ol>
+  </section>
+</div>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const DEG = Math.PI / 180, S3 = Math.sqrt(3);
+const DIH = Math.acos(-Math.sqrt(5) / 3);          // кут між гранями ікосаедра, 138,19°
+const TH = (Math.PI - DIH) / 2;                     // скіс кожного краю від прямого розрізу, 20,905°
+const K_IN = (3 + Math.sqrt(5)) / (4 * S3);         // від центру до грані / ребро
+const K_OUT = Math.sin(2 * Math.PI / 5);            // від центру до вершини / ребро
+const SHEETS = {'900x900': [900, 900], '1220x2440': [1220, 2440], '1250x2500': [1250, 2500], '1525x1525': [1525, 1525], '1525x3050': [1525, 3050], '1500x3000': [1500, 3000], 'own': null};
+const sheetWH = () => P.sheet === 'own' || !SHEETS[P.sheet] ? [P.sw, P.sh] : SHEETS[P.sheet];
+const sheetName = () => sheetWH().join('x');
+const PLY = {birch: ['Береза', 680], poplar: ['Тополя', 450], pine: ['Хвоя', 520]};
+const MODES = {
+  v: ['V-фрезою', 'скіс одразу на ЧПК',
+      'Край кожної грані фрезерує V-фреза: вона водночас скошує його й відрізає грань. Потрібна фреза з кутом не менше 41,8°; найкраще — <b>45°</b>, тоді скіс майже точний і всередині шва лишається щілина в кілька десятих міліметра під клей.'],
+  saw: ['Пилкою', 'ЧПК ріже прямо, скіс потім',
+      'ЧПК вирізає грань прямо по лицю, а скіс 20,9° знімаєте потім: циркулярною пилкою з нахилом диска, фуганком або наждаком по шаблону. Зворот має стати меншим на вказану відстань з кожного боку.'],
+  sq: ['Без скосу', 'прямий край, щілина ззовні',
+      'Грані з прямим краєм сходяться внутрішніми кутами, а ззовні на кожному ребрі лишається V-щілина. Її заповнюєте клеєм або шпаклівкою. Так найпростіше, але збирати менш точно.']
+};
+const DEF = {a: 300, D: 1600, t: 6, mode: 'v', vb: 45, over: 0.5, band: 35, rr: 10, sheet: '900x900', sw: 900, sh: 1200, n: 20, gap: 4, edge: 10, tool: 6, cl: 0, blk: 20, pvc: 3, mark: true, lk: 2, lkX: 12, lkL: 15, lkW: 12, clr: 0.15, lkSpare: 2, lkWin: true, ply: 'birch', rays: true, auto: true};
+const KEY = 'k-yadro';
+let P = {...DEF};
+try{ Object.assign(P, JSON.parse(localStorage.getItem(KEY) || '{}')); }catch(e){}
+const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(P)); }catch(e){} };
+const f1 = v => (Math.round(v * 10) / 10).toLocaleString('uk-UA', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+const f0 = v => Math.round(v).toLocaleString('uk-UA');
+const f2 = v => (Math.round(v * 100) / 100).toLocaleString('uk-UA', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+/* ================= геометрія ================= */
+// усе для однієї грані: сторони лиця, звороту, шляху фрези, вікна; розмітка брусків; промінь
+function geo(){
+  const rInA = K_IN * P.a;                 // від центру до основи променя
+  const rIn = rInA - P.cl;                 // від центру до лиця грані ядра
+  const A = rIn / K_IN;                    // сторона лиця грані (ідеальний ікосаедр)
+  const tanT = Math.tan(TH), d = P.t + P.over, tb = Math.tan(P.vb / 2 * DEG);
+  const g = {rInA, rIn, A, d, tanT};
+  if (P.mode === 'v'){ g.s = P.t * tb; g.top = A; g.bot = A - 2 * S3 * g.s; g.tip = A + 2 * S3 * d * tb; g.fp = A + 2 * S3 * 2 * d * tb; g.cut = null; }
+  else if (P.mode === 'saw'){ g.s = P.t * tanT; g.top = A; g.bot = A - 2 * S3 * g.s; g.cut = A; g.fp = A + 2 * S3 * P.tool; }
+  else { g.s = 0; g.top = A - 2 * S3 * P.t * tanT; g.bot = g.top; g.cut = g.top; g.fp = g.top + 2 * S3 * P.tool; }
+  g.sIdeal = P.t * tanT;                   // наскільки зворот менший за лице з кожного боку при точному скосі
+  g.win = g.top - 2 * S3 * P.band;         // вікно (гострі кути)
+  g.rr = Math.max(0, Math.min(P.rr, g.win / (2 * S3) - 1));
+  // промінь: висота й нахил стінок
+  g.H = P.D / 2 - rInA; g.rho = P.a / (2 * S3); g.al = Math.atan2(g.H, g.rho);
+  // внутрішня стінка променя на висоті верху бруска — від неї відступ розмітки
+  const hb = Math.max(0, P.blk - P.cl);
+  const wallRho = g.rho - P.pvc / Math.sin(g.al) - hb / Math.tan(g.al) - 1;
+  g.mark = g.top / (2 * S3) - wallRho;     // від краю лиця грані до лінії бруска
+  // вага
+  const tri = s => S3 / 4 * s * s, ws = g.win - 2 * S3 * g.rr;
+  g.areaWin = g.win > 0 ? tri(ws) + 3 * ws * g.rr + Math.PI * g.rr * g.rr : 0;
+  g.vol = P.t * ((tri(g.top) + tri(g.bot)) / 2 - g.areaWin);   // мм³
+  g.kg = g.vol * 1e-9 * PLY[P.ply][1];
+  g.warn = [];
+  if (P.mode === 'v' && P.vb / 2 * DEG < TH - 1e-4) g.warn.push(`Фреза ${P.vb}° надто гостра: скіс вийде крутішим за 20,9°, і грані впруться внутрішніми краями, не зійшовшись ззовні. Візьміть фрезу 45° або ширшу.`);
+  if (g.win < 40) g.warn.push('Рамка надто широка: вікна майже не лишилось.');
+  if (P.mark && P.blk > 0 && P.band - g.s < g.mark + 20) g.warn.push('Рамка вузька для брусків: брусок 20 мм не вміститься між лінією розмітки й вікном. Зменште рамку чи брусок або зробіть рамку ширшою.');
+  if (g.H < 50) g.warn.push('Діаметр звізди замалий для такої основи променя.');
+  g.lk = P.lk ? lockShape(g) : null;
+  if (g.lk){
+    const ext = Math.min(P.tool, P.t + P.clr) / 2;
+    if (!g.lk.ok) g.warn.push('Паз надто близько до краю грані: збільште «паз від краю», щоб замок мав де триматися.');
+    if (g.win > 0 && P.lkX + P.lkL + ext > P.band - g.s - 2) g.warn.push('Паз заходить у вікно: зменште довжину шипа чи паз від краю або зробіть рамку ширшою.');
+    if (P.tool > P.t + P.clr) g.warn.push(`Фреза ${P.tool} мм ширша за паз ${f1(P.t + P.clr)} мм: для пазів і замків потрібна фреза до ${f1(P.t + P.clr)} мм.`);
+    if (P.lk === 3 && P.mark && P.blk > 0) g.warn.push('Середній замок стоїть там, де брусок під саморіз: візьміть 2 замки на ребро або перенесіть брусок.');
+  }
+  return g;
+}
+
+// замок-кутник у перерізі ребра: y — назовні, (0,0) — точка, де сходяться звороти двох граней.
+// Дві «руки» лягають на звороти граней під кутом 138,2°, шипи входять у пази граней.
+const lkFracs = () => P.lk === 3 ? [-0.3, 0, 0.3] : P.lk === 2 ? [-0.25, 0.25] : [0];
+function lockShape(g){
+  const th = TH, rt = P.tool / 2, xI = P.mode === 'sq' ? 0 : g.sIdeal;
+  const p0 = P.lkX - xI, p1 = P.lkX + P.lkL - xI, h = P.t - 0.3, w = P.lkW, r0 = 2, r1 = p1 + 2 * rt + 4;
+  const dA = [-Math.cos(th), -Math.sin(th)], nA = [-Math.sin(th), Math.cos(th)];
+  const dB = [Math.cos(th), -Math.sin(th)], nB = [Math.sin(th), Math.cos(th)];
+  const at = (d, n, a, b) => [d[0] * a + n[0] * b, d[1] * a + n[1] * b];
+  // T-подібні підрізи біля шипа, щоб кругла фреза не лишила заокруглень у кутах
+  const arm = (d, n) => [at(d, n, r0, 0), at(d, n, p0 - 2 * rt, 0), at(d, n, p0 - 2 * rt, -rt), at(d, n, p0, -rt), at(d, n, p0, h), at(d, n, p1, h),
+                         at(d, n, p1, -rt), at(d, n, p1 + 2 * rt, -rt), at(d, n, p1 + 2 * rt, 0), at(d, n, r1, 0), at(d, n, r1, -w)];
+  const poly = [[0, -r0], ...arm(dA, nA), [0, -w / Math.cos(th)], ...arm(dB, nB).reverse()];
+  const xs = poly.map(q => q[0]), ys = poly.map(q => q[1]);
+  const bx = [Math.min(...xs), Math.max(...xs)], by = [Math.min(...ys), Math.max(...ys)], cx = (bx[0] + bx[1]) / 2, cy = (by[0] + by[1]) / 2;
+  return {poly, pts: poly.map(([x, y]) => [x - cx, -(y - cy)]), cw: bx[1] - bx[0], ch: by[1] - by[0], p0, p1, r1, h, w, xI, ok: p0 - 2 * rt > r0 + 0.5};
+}
+// замок на листі: dir — куди дивляться шипи (−90 — угору)
+function lockAt(lk, x, y, dir){ const a = (dir + 90) * DEG, c = Math.cos(a), s = Math.sin(a); return lk.pts.map(([px, py]) => [x + px * c - py * s, y + px * s + py * c]); }
+function segDist(p, a, b){ const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l)) : 0; return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); }
+function distTri(p, v){
+  const cr = (a, b, q) => (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]), s0 = Math.sign(cr(v[0], v[1], v[2]));
+  let inside = true, d = Infinity;
+  for (let i = 0; i < 3; i++){ const a = v[i], b = v[(i + 1) % 3]; if (cr(a, b, p) * s0 < 0) inside = false; d = Math.min(d, segDist(p, a, b)); }
+  return inside ? 0 : d;
+}
+// скільки замків вміщається у виріз вікна (вікно вершиною вгору, центр у (0,0))
+function packWin(g, lk, need){
+  if (!lk || g.win <= 0 || need <= 0) return [];
+  const m = P.tool + Math.max(1, P.gap), rr = g.rr, Ts = tri(g.win - 2 * S3 * rr, 0, 0, -90), Tm = tri(g.win - 2 * S3 * m, 0, 0, -90);
+  const inside = q => rr >= m ? distTri(q, Ts) <= rr - m + 1e-9 : distTri(q, Tm) <= 1e-9;
+  const rho = g.win / (2 * S3), out = [];
+  for (let y = rho; y > -2 * rho && out.length < need; y -= 2) for (let x = -g.win / 2; x <= g.win / 2 && out.length < need; x += 2){
+    if (out.some(o => Math.abs(o[0] - x) < lk.cw + m && Math.abs(o[1] - y) < lk.ch + m)) continue;
+    for (const dir of [-90, 90]) if (lockAt(lk, x, y, dir).every(inside)){ out.push([x, y, dir]); break; }
+  }
+  return out;
+}
+function grid(x0, y0, x1, y1, lk, m, need){
+  const out = [];
+  for (let y = y0 + lk.ch / 2; y + lk.ch / 2 <= y1 && out.length < need; y += lk.ch + m)
+    for (let x = x0 + lk.cw / 2; x + lk.cw / 2 <= x1 && out.length < need; x += lk.cw + m) out.push([x, y, -90]);
+  return out;
+}
+// трикутник зі стороною S навколо (cx, cy), перша вершина в напрямку ang (градуси, вісь y донизу)
+function tri(S, cx, cy, ang){
+  const R = S / S3; return [0, 1, 2].map(k => { const a = (ang + k * 120) * DEG; return [cx + R * Math.cos(a), cy + R * Math.sin(a)]; });
+}
+// вікно: трикутник зі стороною S і заокругленими кутами rr. Повертає вершини з опуклістю дуги для DXF (у DXF вісь y перевернута)
+function roundTri(S, rr, cx, cy, ang){
+  if (rr <= 0) return tri(S, cx, cy, ang).map(p => [p[0], p[1], 0]);
+  const Rs = (S - 2 * S3 * rr) / S3, out = [], bulge = -Math.tan(30 * DEG);
+  for (let k = 0; k < 3; k++){
+    const a = (ang + k * 120) * DEG, c = [cx + Rs * Math.cos(a), cy + Rs * Math.sin(a)];
+    const a0 = a - 60 * DEG, a1 = a + 60 * DEG;
+    out.push([c[0] + rr * Math.cos(a0), c[1] + rr * Math.sin(a0), bulge], [c[0] + rr * Math.cos(a1), c[1] + rr * Math.sin(a1), 0]);
+  }
+  return out;
+}
+// ті самі вікна для SVG і для 3D (дуги — відрізками)
+function roundPath(v, rr){
+  if (!v.length) return '';
+  let d = `M${v[0][0].toFixed(2)} ${v[0][1].toFixed(2)}`;
+  for (let i = 0; i < v.length; i++){ const q = v[(i + 1) % v.length];
+    d += v[i][2] ? `A${rr.toFixed(2)} ${rr.toFixed(2)} 0 0 1 ${q[0].toFixed(2)} ${q[1].toFixed(2)}` : `L${q[0].toFixed(2)} ${q[1].toFixed(2)}`; }
+  return d + 'Z';
+}
+function roundPts(S, rr, ang, n = 8){
+  if (rr <= 0) return tri(S, 0, 0, ang);
+  const Rs = (S - 2 * S3 * rr) / S3, out = [];
+  for (let k = 0; k < 3; k++){ const a = (ang + k * 120) * DEG;
+    for (let j = 0; j <= n; j++){ const b = a - 60 * DEG + j * 120 * DEG / n; out.push([Rs * Math.cos(a) + rr * Math.cos(b), Rs * Math.sin(a) + rr * Math.sin(b)]); } }
+  return out;
+}
+// усі лінії однієї грані на листі
+function partLines(g, cx, cy, ang){
+  const L = {top: tri(g.top, cx, cy, ang), bot: tri(g.bot, cx, cy, ang), fp: tri(g.fp, cx, cy, ang)};
+  if (g.tip) L.tip = tri(g.tip, cx, cy, ang);
+  if (g.cut) L.cut = tri(g.cut, cx, cy, ang);
+  L.win = g.win > 0 ? roundTri(g.win, g.rr, cx, cy, ang) : [];
+  L.slots = [];
+  if (P.lk){
+    const v = L.top, w = P.t + P.clr, ext = Math.min(P.tool, w) / 2, x0 = P.lkX - ext, x1 = P.lkX + P.lkL + ext;
+    for (let k = 0; k < 3; k++){
+      const a = v[k], b = v[(k + 1) % 3], M = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const u = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], nl = Math.hypot(cx - M[0], cy - M[1]), n = [(cx - M[0]) / nl, (cy - M[1]) / nl];
+      lkFracs().forEach(f => { const c = [M[0] + u[0] * f * len, M[1] + u[1] * f * len], pt = (q, x) => [c[0] + u[0] * q + n[0] * x, c[1] + u[1] * q + n[1] * x];
+        L.slots.push([pt(-w / 2, x0), pt(w / 2, x0), pt(w / 2, x1), pt(-w / 2, x1)]); });
+    }
+  }
+  L.marks = [];
+  if (P.mark && P.blk > 0){
+    const r = g.top / (2 * S3) - g.mark, len = Math.min(90, g.top * 0.3);
+    for (let k = 0; k < 3; k++){ const a = (ang + 60 + k * 120) * DEG, m = [cx + r * Math.cos(a), cy + r * Math.sin(a)], u = [-Math.sin(a), Math.cos(a)];
+      L.marks.push([[m[0] - u[0] * len / 2, m[1] - u[1] * len / 2], [m[0] + u[0] * len / 2, m[1] + u[1] * len / 2]]); }
+  }
+  return L;
+}
+
+/* ================= розкрій ================= */
+// грані рядами, вершиною вгору й униз по черзі; лист пробуємо і впоперек
+function nest(g){
+  const lk = g.lk, [W, H] = sheetWH(), F = g.fp, h = F * S3 / 2, gp = Math.max(0, P.gap), e = P.edge;
+  const p = F / 2 + 2 * gp / S3, hr = h + gp, m = P.tool + Math.max(1, gp);
+  const fit = (w, hh) => { const n = w - 2 * e >= F ? Math.floor((w - 2 * e - F) / p) + 1 : 0, mm = Math.floor((hh - 2 * e + gp) / hr); return {n, m: mm, per: n * mm}; };
+  const A1 = fit(W, H), A2 = fit(H, W), rot = A2.per > A1.per, best = rot ? A2 : A1, Wf = rot ? H : W, Hf = rot ? W : H;
+  const T = q => rot ? [q[1], q[0], 90 - q[2]] : q;   // грані й замки симетричні, тож дзеркало = поворот
+  const N = {W, H, sheets: [], per: best.per, nLock: lk ? 30 * P.lk + P.lkSpare : 0, inWin: 0};
+  let left = N.nLock;
+  if (best.per){
+    const slots = [];
+    for (let r = 0; r < best.m; r++) for (let k = 0; k < best.n; k++){
+      const up = (k + r) % 2 === 0, x = e + F / 2 + k * p, y0 = e + r * hr;
+      slots.push([x, y0 + (up ? 2 * h / 3 : h / 3), up ? -90 : 90]);
+    }
+    for (let i = 0; i < P.n; ){ const cnt = Math.min(best.per, P.n - i); N.sheets.push({tris: slots.slice(0, cnt), locks: [], rows: Math.ceil(cnt / best.n)}); i += cnt; }
+    if (lk && left && P.lkWin){
+      const loc = packWin(g, lk, Math.ceil(left / P.n));
+      for (const sh of N.sheets) for (const [x, y, dir] of sh.tris){ const a = (dir + 90) * DEG, c = Math.cos(a), s = Math.sin(a);
+        for (const [lx, ly, ld] of loc){ if (!left) break; sh.locks.push([x + lx * c - ly * s, y + lx * s + ly * c, ld + dir + 90]); left--; N.inWin++; } }
+    }
+    for (const sh of N.sheets){ if (!lk || !left) break;
+      const got = grid(e + P.tool, e + sh.rows * hr - gp + m, Wf - e - P.tool, Hf - e - P.tool, lk, m, left); sh.locks.push(...got); left -= got.length; }
+  }
+  while (lk && left > 0){ const got = grid(e + P.tool, e + P.tool, Wf - e - P.tool, Hf - e - P.tool, lk, m, left); if (!got.length) break; N.sheets.push({tris: [], locks: got, rows: 0}); left -= got.length; }
+  N.lost = left;
+  N.sheets.forEach(sh => { sh.tris = sh.tris.map(T); sh.locks = sh.locks.map(T); });
+  return N;
+}
+/* ================= креслення ================= */
+const CL = {top: '#1d1410', bot: '#8a7a6c', tip: '#c3262e', cut: '#c3262e', win: '#2c5aa0', mark: '#2f7a3a', fp: '#e7dccb', slot: '#7a3fa0', lock: '#b5651d'};
+const poly = (pts, st, w, dash = '', fill = 'none') => `<polygon points="${pts.map(q => q[0].toFixed(2) + ',' + q[1].toFixed(2)).join(' ')}" fill="${fill}" stroke="${st}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+function partSVG(g, L, sw){
+  let s = poly(L.fp, 'none', 0, '', CL.fp);
+  s += poly(L.top, CL.top, sw, '', '#fff');
+  s += poly(L.bot, CL.bot, sw * .8, `${sw * 4} ${sw * 3}`);
+  if (L.tip) s += poly(L.tip, CL.tip, sw, `${sw * 8} ${sw * 3} ${sw} ${sw * 3}`);
+  if (L.cut && P.mode === 'sq') s += '';   // у прямому розрізі контур збігається з лицем
+  if (L.win.length) s += `<path d="${roundPath(L.win, g.rr)}" fill="#fbf6ec" stroke="${CL.win}" stroke-width="${sw}"/>`;
+  L.slots.forEach(r => s += poly(r, CL.slot, sw, '', '#fbf6ec'));
+  L.marks.forEach(m => s += `<line x1="${m[0][0].toFixed(2)}" y1="${m[0][1].toFixed(2)}" x2="${m[1][0].toFixed(2)}" y2="${m[1][1].toFixed(2)}" stroke="${CL.mark}" stroke-width="${sw}"/>`);
+  return s;
+}
+function lockSVG(g, x, y, dir, sw){ return poly(lockAt(g.lk, x, y, dir), CL.lock, sw, '', '#f6e7cf'); }
+function sheetSVG(N, g, sh, i, mm){
+  const {W, H} = N, sw = Math.max(1, W / 450);
+  let s = `<rect x="0" y="0" width="${W}" height="${H}" fill="#fff" stroke="#bbb" stroke-width="${sw}"/>`;
+  sh.tris.forEach(([x, y, a]) => s += partSVG(g, partLines(g, x, y, a), sw));
+  sh.locks.forEach(([x, y, a]) => s += lockSVG(g, x, y, a, sw));
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}"${mm ? ` width="${W}mm" height="${H}mm"` : ''} role="img" aria-label="Аркуш ${i + 1}">${s}</svg>`;
+}
+function plateSVG(g){
+  const S = Math.max(g.fp, g.top), pad = S * 0.16, h = S * S3 / 2, W = S + 2 * pad, Hh = h + 2 * pad, cx = W / 2, cy = pad + 2 * h / 3 + (S - g.fp) * 0;
+  const L = partLines(g, cx, cy, -90), sw = S / 260, fs = S / 26;
+  let s = partSVG(g, L, sw);
+  const t0 = L.top, mid = [(t0[1][0] + t0[2][0]) / 2, (t0[1][1] + t0[2][1]) / 2];
+  const txt = (x, y, str, c = '#3a2417', anchor = 'middle') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-family="IBM Plex Mono, Consolas, monospace" font-size="${fs.toFixed(1)}" fill="${c}" text-anchor="${anchor}">${str}</text>`;
+  s += txt(mid[0], Math.max(mid[1], L.fp[1][1]) + fs * 1.6, `лице ${f1(g.top)} мм` + (g.bot !== g.top ? ` · зворот ${f1(g.bot)} мм` : ''));
+  s += txt(cx, cy + fs * 0.4, g.win > 0 ? `вікно ${f0(g.win)}` : '', CL.win);
+  s += txt(cx, cy + fs * 1.7, g.win > 0 ? `рамка ${f0(P.band)}` : '', CL.win);
+  return `<svg viewBox="0 0 ${W.toFixed(1)} ${(Hh + fs * 1.4).toFixed(1)}" role="img" aria-label="Грань ядра">${s}</svg>`;
+}
+// переріз ребра: дві грані під кутом 138,2°, скіс і V-фреза
+function sectSVG(g){
+  const t = P.t, th = TH, lk = g.lk, W = 440, H = 250;
+  const Lp = Math.max(8 * t, (lk ? lk.r1 + lk.xI : 0) + 12);
+  const k = 196 / (Lp * Math.cos(th) + 4), yO = t / Math.cos(th), top = 58;
+  const S = ([x, y]) => [W / 2 + x * k, top + (yO - y) * k];
+  const add = (a, b, c = 1) => [a[0] + b[0] * c, a[1] + b[1] * c];
+  const O = [0, yO], sq = P.mode === 'sq';
+  const plate = side => {
+    const u = [side * Math.cos(th), -Math.sin(th)], n = [side * Math.sin(th), Math.cos(th)];
+    const o0 = add(O, u, sq ? g.sIdeal : 0), i0 = add(add(O, u, sq ? g.sIdeal : g.s), n, -t);
+    return {u, n, o0, pts: [o0, add(o0, u, Lp), add(add(o0, u, Lp), n, -t), i0]};
+  };
+  const pl = [plate(-1), plate(1)];
+  let s = `<rect width="${W}" height="${H}" fill="#fffdf8"/>`;
+  const tx = (x, y, str, c = '#3a2417', a = 'middle', sz = 13) => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-family="IBM Plex Mono, Consolas, monospace" font-size="${sz}" fill="${c}" text-anchor="${a}">${str}</text>`;
+  const pg = (pts, st, w, fill, dash = '') => poly(pts.map(S), st, w, dash, fill);
+  pl.forEach(q => { s += pg(q.pts, '#5b3a22', 1.6, '#e9cf9f');
+    if (lk) s += pg([add(q.o0, q.u, P.lkX), add(q.o0, q.u, P.lkX + P.lkL), add(add(q.o0, q.u, P.lkX + P.lkL), q.n, -t), add(add(q.o0, q.u, P.lkX), q.n, -t)], CL.slot, 1, '#fbf6ec'); });
+  if (lk) s += pg(lk.poly, CL.lock, 1.6, 'rgba(214,150,80,.55)');
+  const So = S(O);
+  s += `<line x1="${So[0]}" y1="${So[1]}" x2="${So[0] - 46}" y2="${So[1] - 40}" stroke="#8a7a6c" stroke-width="1.2" stroke-dasharray="4 3"/><line x1="${So[0]}" y1="${So[1]}" x2="${So[0] + 46}" y2="${So[1] - 40}" stroke="#8a7a6c" stroke-width="1.2" stroke-dasharray="4 3"/>`;
+  s += tx(W / 2, 14, 'стінки двох променів', '#7d6a5c', 'middle', 11);
+  if (P.mode === 'v'){
+    const d = g.d, tb = Math.tan(P.vb / 2 * DEG), R = pl[1], tip = add(add(O, R.u, -d * tb), R.n, -d), hh = d + 3;
+    const c1 = add(add(tip, R.n, hh), R.u, hh * tb), c2 = add(add(tip, R.n, hh), R.u, -hh * tb);
+    s += `<polyline points="${[c1, tip, c2].map(S).map(q => q.join(',')).join(' ')}" fill="none" stroke="#c3262e" stroke-width="1.3" stroke-dasharray="5 3"/>`;
+    s += tx(16, 34, `V-фреза ${P.vb}°, глибина ${f1(d)} мм`, '#c3262e', 'start', 12);
+  }
+  const bottom = S([0, lk ? -lk.w / Math.cos(th) : -t])[1];
+  s += tx(W / 2, Math.min(H - 52, bottom + 22), `між гранями ${f1(DIH / DEG)}°` + (lk ? ' · замок' : ''), '#3a2417');
+  s += tx(W - 14, H - 32, `скіс ${f1(TH / DEG)}° від прямого`, '#3a2417', 'end', 12);
+  s += tx(W - 14, H - 14, sq ? 'край прямий' : `зворот менший на ${f2(g.s)} мм з боку`, '#7d6a5c', 'end', 12);
+  s += tx(14, H - 14, `фанера ${f1(t)} мм`, '#7d6a5c', 'start', 12);
+  if (lk) s += tx(14, H - 32, `шип ${f0(P.lkL)} мм у паз`, CL.lock, 'start', 12);
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Переріз ребра ядра">${s}</svg>`;
+}
+/* ================= файли ================= */
+const DL_OK = ['gif', 'png', 'jpg', 'jpeg', 'webp', 'txt', 'json', 'md', 'csv', 'html', 'svg', 'pdf', 'zip'];
+const CRC32 = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function zipOne(name, bytes){
+  let crc = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) crc = CRC32[(crc ^ bytes[i]) & 255] ^ (crc >>> 8); crc = (crc ^ 0xFFFFFFFF) >>> 0;
+  const nm = new TextEncoder().encode(name), n = bytes.length, hd = (sz, sig) => { const v = new DataView(new ArrayBuffer(sz)); v.setUint32(0, sig, true); return v; };
+  const lh = hd(30, 0x04034b50); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(12, 0x21, true); lh.setUint32(14, crc, true); lh.setUint32(18, n, true); lh.setUint32(22, n, true); lh.setUint16(26, nm.length, true);
+  const ch = hd(46, 0x02014b50); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(14, 0x21, true); ch.setUint32(16, crc, true); ch.setUint32(20, n, true); ch.setUint32(24, n, true); ch.setUint16(28, nm.length, true);
+  const end = hd(22, 0x06054b50); end.setUint16(8, 1, true); end.setUint16(10, 1, true); end.setUint32(12, 46 + nm.length, true); end.setUint32(16, 30 + nm.length + n, true);
+  return new Blob([lh, nm, bytes, ch, nm, end], {type: 'application/zip'});
+}
+async function offerFile(blob, name){
+  const note = $('#dl-note'), say = s => { note.hidden = !s; note.textContent = s || ''; };
+  let dl = null; try{ if (window.claude && window.claude.use) dl = await window.claude.use('downloads'); }catch(e){}
+  if (!dl){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); say(''); return; }
+  let zipped = false;
+  if (!DL_OK.includes(name.split('.').pop().toLowerCase())){ blob = zipOne(name, new Uint8Array(await blob.arrayBuffer())); name = name.replace(/\.[^.]+$/, '') + '.zip'; zipped = true; }
+  try{ await dl.save({filename: name, data: blob}); say(zipped ? 'Збережено ZIP-архів із файлом DXF усередині: тут, на claude.ai, DXF напряму не зберігається.' : 'Файл збережено.'); }
+  catch(e){ say(e && e.code === 'declined' ? 'Збереження скасовано.' : 'Не вдалося зберегти файл' + (e && e.code ? ` (${e.code})` : '') + '.'); }
+}
+const fname = () => `yadro_ikosaedr_a${P.a}_t${P.t}_${P.mode === 'v' ? 'V' + P.vb : P.mode}`;
+function dxfDoc(pages){   // pages: [{W, H, tris, locks, frame, label}]
+  const o = ['0', 'SECTION', '2', 'HEADER', '9', '$INSUNITS', '70', '4', '9', '$MEASUREMENT', '70', '1', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES'];
+  const G = 100, g = geo();
+  let dx = 0;
+  for (const pg of pages){
+    const Y = v => (pg.H - v).toFixed(3), X = v => (v + dx).toFixed(3);
+    const pl = (pts, layer, col) => { o.push('0', 'POLYLINE', '8', layer, '62', col, '66', '1', '70', '1');
+      pts.forEach(q => { o.push('0', 'VERTEX', '8', layer, '10', X(q[0]), '20', Y(q[1])); if (q[2]) o.push('42', q[2].toFixed(6)); }); o.push('0', 'SEQEND', '8', layer); };
+    const ln = (a, b, layer, col) => o.push('0', 'LINE', '8', layer, '62', col, '10', X(a[0]), '20', Y(a[1]), '11', X(b[0]), '21', Y(b[1]));
+    if (pg.frame) pl([[0, 0], [pg.W, 0], [pg.W, pg.H], [0, pg.H]], 'ARKUSH', '8');
+    o.push('0', 'TEXT', '8', 'INFO', '62', '8', '10', X(0), '20', (-14).toFixed(3), '40', '8', '1', pg.label);
+    for (const [x, y, a] of pg.tris){
+      const L = partLines(g, x, y, a);
+      if (L.win.length) pl(L.win, 'VIKNO', '5');
+      L.slots.forEach(r => pl(r, 'PAZ', '4'));
+      L.marks.forEach(m => ln(m[0], m[1], 'ROZMITKA', '3'));
+      if (L.tip) pl(L.tip, 'V_FREZA', '1');
+      if (L.cut) pl(L.cut, 'CUT', '1');
+      pl(L.top, 'LYCE', '8');
+      if (g.bot !== g.top) pl(L.bot, 'ZVOROT', '9');
+    }
+    for (const [x, y, a] of pg.locks || []) pl(lockAt(g.lk, x, y, a), 'ZAMOK', '6');
+    dx += pg.W + G;
+  }
+  o.push('0', 'ENDSEC', '0', 'EOF');
+  return new Blob([o.join('\r\n') + '\r\n'], {type: 'application/dxf'});
+}
+function infoLabel(i, n){ return `yadro a${P.a} t${P.t} ${P.mode === 'v' ? 'V' + P.vb + ' depth ' + (P.t + P.over).toFixed(1) : P.mode} sheet ${i + 1}/${n}`; }
+function dlDXF(){ const g = geo(), N = nest(g); if (!N.sheets.length) return;
+  offerFile(dxfDoc(N.sheets.map((sh, i) => ({W: N.W, H: N.H, tris: sh.tris, locks: sh.locks, frame: true, label: infoLabel(i, N.sheets.length)}))), `${fname()}_${sheetName()}.dxf`); }
+function dlOne(){ const g = geo(), F = g.fp, h = F * S3 / 2, m = 10, lk = g.lk, lw = lk ? lk.cw + 2 * m : 0;
+  offerFile(dxfDoc([{W: F + 2 * m + lw, H: h + 2 * m, tris: [[F / 2 + m, m + 2 * h / 3, -90]], locks: lk ? [[F + 2 * m + lk.cw / 2, m + lk.ch / 2 + P.tool, -90]] : [], frame: false,
+    label: `yadro a${P.a} t${P.t}: ${P.n} plates` + (lk ? ` + ${30 * P.lk + P.lkSpare} locks` : '')}]), `${fname()}_odna_gran.dxf`); }
+function dlSVG(){ const g = geo(), N = nest(g); if (!N.sheets.length) return; const G = 100, TW = N.sheets.length * (N.W + G) - G;
+  const body = N.sheets.map((sh, i) => `<g transform="translate(${i * (N.W + G)} 0)">${sheetSVG(N, g, sh, i).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>`).join('\n');
+  offerFile(new Blob([`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${TW}mm" height="${N.H}mm" viewBox="0 0 ${TW} ${N.H}">\n<title>${fname()}</title>\n${body}\n</svg>\n`], {type: 'image/svg+xml'}), `${fname()}_${sheetName()}.svg`); }
+function passport(){
+  const g = geo(), N = nest(g), L = [];
+  L.push('ЯДРО ЗВІЗДИ — ІКОСАЕДР З ФАНЕРИ', '');
+  L.push(`Основа променя ззовні: ${f1(P.a)} мм; діаметр звізди ${f0(P.D)} мм; висота променя ${f0(g.H)} мм.`);
+  L.push(`Фанера ${P.t} мм; граней ${P.n} (потрібно 20).`);
+  L.push('', 'ГРАНЬ (усі однакові)');
+  L.push(`Лице (назовні): рівносторонній трикутник ${f2(g.top)} мм.`);
+  L.push(`Зворот: ${f2(g.bot)} мм.`);
+  L.push(`Кут між гранями: ${f2(DIH / DEG)}°. Точний скіс краю: ${f2(TH / DEG)}° від прямого розрізу (зворот менший на ${f2(g.sIdeal)} мм з кожного боку).`);
+  if (g.win > 0) L.push(`Вікно: трикутник ${f1(g.win)} мм, кути R${f1(g.rr)}; рамка ${f1(P.band)} мм по лицю.`);
+  if (P.mark && P.blk > 0) L.push(`Розмітка брусків: лінія за ${f1(g.mark)} мм від краю лиця; бруски ${P.blk}x20 мм клеїти всередину від лінії.`);
+  if (g.lk){
+    L.push('', `ЗАМКИ: ${P.lk} на кожне з 30 ребер + ${P.lkSpare} запасні = ${N.nLock} шт.` + (N.inWin ? ` ${N.inWin} з них вирізаються з вирізів вікон.` : ''));
+    L.push(`Замок — кутник із тієї ж фанери: руки під кутом ${f2(DIH / DEG)}°, шип ${f1(P.lkL)} мм заввишки ${f1(g.lk.h)} мм.`);
+    L.push(`Паз у грані: ${f2(P.t + P.clr)} мм уздовж ребра, від ${f1(P.lkX)} до ${f1(P.lkX + P.lkL)} мм від краю лиця (з запасом на радіус фрези на кінцях); ${P.lk} паз(и) на кожній стороні.`);
+    L.push(`Виставте товщину фанери за фактичним заміром: паз = товщина + ${f2(P.clr)} мм.`);
+  }
+  L.push('', 'ЯДРО ЗІБРАНЕ');
+  L.push(`Від центру до лиця грані: ${f1(g.rIn)} мм; між протилежними гранями ${f1(2 * g.rIn)} мм (перевірка).`);
+  L.push(`Від центру до вершини: ${f1(g.A * K_OUT)} мм; між протилежними вершинами ${f1(2 * g.A * K_OUT)} мм.`);
+  L.push(`Вага ядра (${PLY[P.ply][0].toLowerCase()}, ~${PLY[P.ply][1]} кг/м³): ≈ ${f1(g.kg * 20)} кг.`);
+  L.push('', 'ФРЕЗЕРУВАННЯ');
+  L.push('1. Лист кладете лицем догори. Шари ARKUSH, LYCE, ZVOROT, INFO не фрезерують.');
+  L.push(`2. ${g.lk ? 'ZAMOK — кінцевою фрезою наскрізь, ззовні контуру (спершу, поки вікна ще тримаються). PAZ — наскрізь, усередину контуру. ' : ''}VIKNO — кінцевою фрезою наскрізь, усередину контуру (корекція всередину).`);
+  L.push(`3. ROZMITKA — гравіювання 0,5 мм по лінії.`);
+  if (P.mode === 'v') L.push(`4. V_FREZA — V-фреза ${P.vb}°, вершиною точно по лінії (без корекції), глибина ${f1(g.d)} мм від верху листа (лист ${P.t} мм + ${f1(P.over)} мм), за 3–4 проходи. Фреза діаметром щонайменше ${f1(2 * g.d * Math.tan(P.vb / 2 * DEG) + 1)} мм.`);
+  else L.push(`4. CUT — кінцевою фрезою наскрізь, ззовні контуру (корекція назовні).` + (P.mode === 'saw' ? ` Потім зняти скіс ${f1(TH / DEG)}° так, щоб зворот став ${f1(g.bot)} мм.` : ''));
+  L.push('', `РОЗКРІЙ: лист ${sheetName()}, поле ${P.edge} мм, зазор ${P.gap} мм; до ${N.per} граней на листі, листів ${N.sheets.length}.`);
+  return L.join('\r\n') + '\r\n';
+}
+const dlTXT = () => offerFile(new Blob(['﻿' + passport()], {type: 'text/plain'}), `${fname()}_${sheetName()}_pasport.txt`);
+
+/* ================= 3D ================= */
+const V3 = {};
+function init3D(){
+  const st = $('#stage');
+  if (!window.THREE){ st.insertAdjacentHTML('beforeend', '<div class="nogl">Не вдалося завантажити 3D-модель. Креслення й файли нижче працюють.</div>'); return; }
+  let r; try{ r = new THREE.WebGLRenderer({antialias: true, alpha: true}); }catch(e){ st.insertAdjacentHTML('beforeend', '<div class="nogl">Цей переглядач не показує 3D. Креслення й файли нижче працюють.</div>'); return; }
+  r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); st.prepend(r.domElement);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 10, 20000);
+  scene.add(new THREE.HemisphereLight(0xfff4e0, 0x5a3a20, 0.75));
+  const dl = new THREE.DirectionalLight(0xffffff, 0.75); dl.position.set(1, 1.4, 2); scene.add(dl);
+  const dl2 = new THREE.DirectionalLight(0xffe0c0, 0.3); dl2.position.set(-2, -1, -1); scene.add(dl2);
+  const world = new THREE.Group(); scene.add(world);
+  world.quaternion.setFromEuler(new THREE.Euler(0.35, 0.5, 0));
+  Object.assign(V3, {r, scene, cam, world, st, dirty: true});
+  const size = () => { const w = st.clientWidth, h = st.clientHeight; r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); V3.dirty = true; };
+  new ResizeObserver(size).observe(st); size();
+  // обертання мишею чи пальцем
+  let drag = null;
+  st.addEventListener('pointerdown', e => { if (e.target.closest('.tools')) return; drag = [e.clientX, e.clientY]; st.setPointerCapture(e.pointerId); });
+  st.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag[0], dy = e.clientY - drag[1]; drag = [e.clientX, e.clientY];
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(dy * 0.008, dx * 0.008, 0)); world.quaternion.premultiply(q); V3.dirty = true; });
+  const up = () => { drag = null; }; st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+  st.addEventListener('wheel', e => { e.preventDefault(); V3.zoom = Math.min(2.5, Math.max(0.4, (V3.zoom || 1) * (e.deltaY > 0 ? 1.1 : 0.9))); V3.dirty = true; }, {passive: false});
+  let last = performance.now();
+  const loop = now => { const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (P.auto && !drag){ world.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), dt * 0.35)); V3.dirty = true; }
+    if (V3.dirty){ placeCam(); r.render(scene, cam); V3.dirty = false; }
+    requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+function placeCam(){ const R = (P.rays ? P.D / 2 : V3.rCirc || 300) * 1.08 * (V3.zoom || 1), d = R / Math.sin(15 * DEG) / Math.min(1, V3.cam.aspect);
+  V3.cam.position.set(0, 0, d); V3.cam.near = d / 20; V3.cam.far = d * 4; V3.cam.updateProjectionMatrix(); }
+// грань у власних координатах: лице z=0, зворот z=−t, перша вершина вгорі (вісь y догори)
+function plateGeometry(g){
+  const top = tri(g.top, 0, 0, 90).map(q => [q[0], q[1]]), bot = tri(g.bot, 0, 0, 90).map(q => [q[0], q[1]]);
+  const holes = [], t = P.t, pos = [];
+  if (g.win > 0) holes.push(roundPts(g.win, g.rr, 90));
+  partLines(g, 0, 0, 90).slots.forEach(r => holes.push(r));
+  const v2 = a => a.map(q => new THREE.Vector2(q[0], q[1]));
+  const face = (outer, z) => { const all = outer.concat(...holes); THREE.ShapeUtils.triangulateShape(v2(outer), holes.map(v2)).forEach(f => f.forEach(i => pos.push(all[i][0], all[i][1], z))); };
+  face(top, 0); face(bot, -t);
+  const quad = (a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+  for (let i = 0; i < 3; i++){ const j = (i + 1) % 3; quad([...top[i], 0], [...top[j], 0], [...bot[j], -t], [...bot[i], -t]); }
+  holes.forEach(hl => { for (let i = 0; i < hl.length; i++){ const j = (i + 1) % hl.length; quad([...hl[i], 0], [...hl[j], 0], [...hl[j], -t], [...hl[i], -t]); } });
+  const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geom.computeVertexNormals();
+  return geom;
+}
+function rayGeometry(g){
+  const b = tri(P.a, 0, 0, 90).map(q => [q[0], q[1], P.cl]), apex = [0, 0, P.cl + g.H], pos = [];
+  for (let i = 0; i < 3; i++){ const j = (i + 1) % 3; pos.push(...b[i], ...b[j], ...apex); }
+  const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geom.computeVertexNormals(); return geom;
+}
+function build3D(g){
+  if (!V3.world) return;
+  const w = V3.world; while (w.children.length){ const c = w.children.pop(); c.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  const pg = plateGeometry(g), eg = new THREE.EdgesGeometry(pg, 25), rg = rayGeometry(g), reg = new THREE.EdgesGeometry(rg);
+  const mWood = new THREE.MeshStandardMaterial({color: 0xd8b47e, roughness: 0.8, flatShading: true, side: THREE.DoubleSide});
+  const mEdge = new THREE.LineBasicMaterial({color: 0x5b3a22});
+  const mRay = new THREE.MeshStandardMaterial({color: 0xf4ece0, roughness: 0.6, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, flatShading: true});
+  const mRayE = new THREE.LineBasicMaterial({color: 0xc3262e, transparent: true, opacity: 0.55});
+  const ico = new THREE.IcosahedronGeometry(g.A * K_OUT, 0), p = ico.attributes.position, ex = (+$('#i-ex').value || 0) / 100 * g.rIn * 0.6;
+  V3.rCirc = g.A * K_OUT;
+  for (let f = 0; f < p.count / 3; f++){
+    const V = [0, 1, 2].map(k => new THREE.Vector3().fromBufferAttribute(p, f * 3 + k));
+    const c = V[0].clone().add(V[1]).add(V[2]).multiplyScalar(1 / 3), n = c.clone().normalize();
+    const e2 = V[0].clone().sub(c).normalize(), e1 = new THREE.Vector3().crossVectors(e2, n);
+    const m = new THREE.Matrix4().makeBasis(e1, e2, n).setPosition(c.clone().addScaledVector(n, ex));
+    const grp = new THREE.Group(); grp.matrixAutoUpdate = false; grp.matrix.copy(m);
+    grp.add(new THREE.Mesh(pg, mWood), new THREE.LineSegments(eg, mEdge));
+    if (P.rays){ const rm = new THREE.Mesh(rg, mRay); rm.renderOrder = 2; const re = new THREE.LineSegments(reg, mRayE); rm.position.z = re.position.z = ex * 0.6; grp.add(rm, re); }
+    w.add(grp);
+  }
+  // замки на ребрах
+  if (g.lk){
+    const sh = new THREE.Shape(g.lk.poly.map(q => new THREE.Vector2(q[0], q[1])));
+    const lg = new THREE.ExtrudeGeometry(sh, {depth: P.t, bevelEnabled: false}); lg.translate(0, 0, -P.t / 2);
+    const leg = new THREE.EdgesGeometry(lg, 25), mLock = new THREE.MeshStandardMaterial({color: 0xb5651d, roughness: 0.75, flatShading: true, side: THREE.DoubleSide});
+    const seen = new Set(), key = v => v.toArray().map(x => x.toFixed(2)).join(',');
+    for (let f = 0; f < p.count / 3; f++) for (let k = 0; k < 3; k++){
+      const U = new THREE.Vector3().fromBufferAttribute(p, f * 3 + k), W = new THREE.Vector3().fromBufferAttribute(p, f * 3 + (k + 1) % 3);
+      const id = [key(U), key(W)].sort().join('|'); if (seen.has(id)) continue; seen.add(id);
+      const mid = U.clone().add(W).multiplyScalar(0.5), mh = mid.clone().normalize(), e = W.clone().sub(U).normalize(), X = new THREE.Vector3().crossVectors(mh, e);
+      const I = mid.clone().addScaledVector(mh, -P.t / Math.cos(TH) + ex);
+      lkFracs().forEach(fr => { const grp = new THREE.Group(); grp.matrixAutoUpdate = false;
+        grp.matrix.makeBasis(X, mh, e).setPosition(I.clone().addScaledVector(e, fr * g.top));
+        grp.add(new THREE.Mesh(lg, mLock), new THREE.LineSegments(leg, mEdge)); w.add(grp); });
+    }
+  }
+  ico.dispose(); V3.dirty = true;
+}
+
+/* ================= інтерфейс ================= */
+function chips(el, items, cur, on){
+  el.innerHTML = items.map(([v, t, s]) => `<button type="button" class="chip" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${t}${s ? `<small>${s}</small>` : ''}</button>`).join('');
+  el.onclick = e => { const b = e.target.closest('.chip'); if (b) on(b.dataset.v); };
+}
+function set(o){ Object.assign(P, o); save(); render(); }
+// під іншу товщину: паз далі від скосу, рамка ширша, щоб паз не заходив у вікно
+function fitThick(t){
+  const tb = P.mode === 'v' ? Math.tan(Math.max(P.vb / 2 * DEG, TH)) : Math.tan(TH), xI = P.mode === 'sq' ? 0 : t * Math.tan(TH);
+  const lkX = Math.ceil(xI + P.tool + 3), band = Math.max(35, Math.ceil(lkX + P.lkL + P.tool / 2 + (P.mode === 'sq' ? 0 : t * tb) + 2));
+  return {t, lkX, band};
+}
+let raf3d = 0;
+function render(){
+  const g = geo(), N = nest(g);
+  chips($('#c-t'), [4, 6, 8, 9, 10, 12, 15].map(v => [v, v + ' мм']), P.t, v => set(fitThick(+v)));
+  chips($('#c-lk'), [[0, 'Без замків'], [2, '2 на ребро', '60 шт + запас'], [3, '3 на ребро', '90 шт + запас']], P.lk, v => set({lk: +v}));
+  $('#lk-box').hidden = $('#i-lkWin').closest('label').hidden = !P.lk;
+  $('#i-lkWin').checked = P.lkWin;
+  chips($('#c-mode'), Object.entries(MODES).map(([k, m]) => [k, m[0], m[1]]), P.mode, v => set({mode: v}));
+  chips($('#c-vb'), [45, 60, 90].map(v => [v, v + '°']), P.vb, v => set({vb: +v}));
+  chips($('#c-sheet'), Object.keys(SHEETS).map(k => [k, k === 'own' ? 'Свій' : k.replace('x', '×')]), P.sheet, v => set({sheet: v}));
+  $('#own-box').hidden = P.sheet !== 'own';
+  chips($('#c-ply'), Object.entries(PLY).map(([k, v]) => [k, v[0], `~${v[1]} кг/м³`]), P.ply, v => set({ply: v}));
+  $('#mode-d').innerHTML = MODES[P.mode][2];
+  $('#v-box').hidden = P.mode !== 'v';
+  $('#i-tool').closest('.field').style.opacity = P.mode === 'v' ? .55 : 1;
+  for (const k of ['a', 'D', 't', 'over', 'n', 'gap', 'edge', 'tool', 'cl', 'blk', 'sw', 'sh', 'lkX', 'lkL', 'lkW', 'clr', 'lkSpare']) if (document.activeElement !== $('#i-' + k)) $('#i-' + k).value = P[k];
+  $('#i-band').value = P.band; $('#o-band').textContent = P.band + ' мм';
+  $('#i-rr').value = P.rr; $('#o-rr').textContent = 'R' + P.rr + ' мм';
+  $('#o-ex').textContent = $('#i-ex').value + ' %';
+  $('#i-mark').checked = P.mark;
+  $('#b-rays').setAttribute('aria-pressed', P.rays); $('#b-auto').setAttribute('aria-pressed', P.auto);
+  $('#stats').innerHTML = [
+    `лице ${f1(g.top)} мм`, g.bot !== g.top ? `зворот ${f1(g.bot)} мм` : 'край прямий',
+    `скіс ${f1(TH / DEG)}°`, `між гранями ${f1(2 * g.rIn)} мм`, `ядро ≈ ${f1(g.kg * 20)} кг`,
+    g.lk ? `замків ${N.nLock}` + (N.inWin ? ` (${N.inWin} з вікон)` : '') : 'без замків',
+    N.sheets.length ? `${N.sheets.length} ${N.sheets.length === 1 ? 'лист' : N.sheets.length < 5 ? 'листи' : 'листів'}` : 'не влазить на лист'
+  ].map(s => `<span>${s}</span>`).join('');
+  const warn = g.warn.slice(); if (!N.per) warn.push('Грань не вміщається на обраний лист — візьміть більший.');
+  if (N.lost) warn.push(`Не вмістилося ${N.lost} замків: зменште руку замка або візьміть більший лист.`);
+  $('#warn').hidden = !warn.length; $('#warn').innerHTML = warn.map(s => `<span>${s}</span>`).join('');
+  $('#cap').textContent = `20 граней · фанера ${P.t} мм · ⌀ по гранях ${f0(2 * g.rIn)} мм`;
+  // креслення
+  $('#d-plate').innerHTML = plateSVG(g);
+  $('#d-sect').innerHTML = sectSVG(g);
+  const lg = [['#1d1410', 'лице', ''], ['#8a7a6c', 'зворот', 'dashed']];
+  if (P.mode === 'v') lg.push(['#c3262e', 'шлях вершини V-фрези', 'dashed']);
+  lg.push(['#2c5aa0', 'вікно', '']); if (g.lk) lg.push([CL.slot, 'паз під замок', '']); if (P.mark && P.blk > 0) lg.push(['#2f7a3a', 'розмітка брусків', '']); lg.push(['#e7dccb', 'що забере фреза', '']);
+  $('#legend').innerHTML = lg.map(([c, t, d]) => `<span><i style="border-top-color:${c};border-top-style:${d || 'solid'}${t === 'що забере фреза' ? ';border-top-width:8px' : ''}"></i>${t}</span>`).join('');
+  const rows = [
+    ['Лице грані (назовні)', f2(g.top) + ' мм', 1], ['Зворот грані', f2(g.bot) + ' мм'],
+    ['Кут між гранями', f2(DIH / DEG) + '°'], ['Точний скіс краю від прямого', f2(TH / DEG) + '°', 1],
+    ['Зворот менший з кожного боку', f2(g.sIdeal) + ' мм'],
+    P.mode === 'v' ? ['Глибина V-фрези від верху', f1(g.d) + ' мм', 1] : null,
+    P.mode === 'v' ? ['Шлях V-фрези — трикутник', f2(g.tip) + ' мм'] : null,
+    g.win > 0 ? ['Вікно', `${f1(g.win)} мм, R${f1(g.rr)}`] : null,
+    g.lk ? ['Паз під замок', `${f2(P.t + P.clr)} × ${f0(P.lkL)} мм, ${P.lk} на сторону`] : null,
+    g.lk ? ['Замків разом', `${30 * P.lk + P.lkSpare} шт`] : null,
+    P.mark && P.blk > 0 ? ['Розмітка брусків від краю лиця', f1(g.mark) + ' мм'] : null,
+    ['Від центру до грані', f1(g.rIn) + ' мм'], ['Між протилежними гранями', f1(2 * g.rIn) + ' мм', 1],
+    ['Між протилежними вершинами', f1(2 * g.A * K_OUT) + ' мм'], ['Висота променя над гранню', f0(g.H) + ' мм'],
+    ['Одна грань важить', f0(g.kg * 1000) + ' г'], ['Ядро важить', '≈ ' + f1(g.kg * 20) + ' кг', 1]
+  ].filter(Boolean);
+  $('#nums').innerHTML = `<table>${rows.map(([a, b, k]) => `<tr${k ? ' class="key"' : ''}><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`;
+  // розкрій
+  $('#sheets').innerHTML = N.sheets.map((sh, i) => `<figure>${sheetSVG(N, g, sh, i)}<figcaption>Аркуш ${i + 1} з ${N.sheets.length} · ${sheetName().replace('x', '×')} · ${[sh.tris.length ? sh.tris.length + ' граней' : '', sh.locks.length ? sh.locks.length + ' замків' : ''].filter(Boolean).join(', ')}</figcaption></figure>`).join('') || '<p class="desc">Грань не вміщається на цей лист.</p>';
+  // збирання
+  $('#steps').innerHTML = [
+    `<b>Відфрезеруйте ${P.n} граней.</b> Лист лицем догори: спершу вікна наскрізь, потім гравіювання розмітки, а наприкінці край ${P.mode === 'v' ? `V-фрезою ${P.vb}° на глибину ${f1(g.d)} мм` : 'кінцевою фрезою'}. Перевірте першу грань: лице ${f1(g.top)} мм, зворот ${f1(g.bot)} мм.`,
+    P.mode === 'saw' ? `<b>Зніміть скіс.</b> На кожному краї ${f1(TH / DEG)}° від прямого, лице лишається цілим, зворот стає ${f1(g.bot)} мм.` : null,
+    g.lk ? null : '<b>Складіть розгортку.</b> Покладіть грані лицем догори смужкою з 10 трикутників (вершини по черзі вгору й униз), а зверху й знизу на кожен п\'ятий трикутник ще по 5 — вийде «шапка» з 5 граней навколо верхньої вершини й така сама внизу. Скріпіть сусідні лиця малярним скотчем, він працює як шарнір.',
+    g.lk ? `<b>Вставте замки.</b> У кожну грань у пази однієї-двох сторін вставте замки шипами (рука замка лягає на зворот грані), на клей. Наступну грань насуньте пазами на вільні шипи — вона стане рівно під ${f1(DIH / DEG)}°, скоси зійдуться. Останню грань опускайте згори: усі три її сторони сядуть на шипи одночасно.` :
+    '<b>Згорніть ядро.</b> Нанесіть поліуретановий клей або епоксидку на скоси й згинайте по скотчу: скоси лягають один на один, і грань сама стає під потрібним кутом. Останні шви проклеюйте через вікна.',
+    `<b>Перевірте.</b> Відстань між протилежними гранями — ${f1(2 * g.rIn)} мм для всіх 10 пар. Поки клей не схопився, грані можна трохи підтягнути.`,
+    '<b>Підсильте шви.</b> Зсередини через вікна пройдіть кожен шов смужкою склосітки на епоксидці або валиком клею. Після висихання зніміть скотч.',
+    P.mark && P.blk > 0 ? `<b>Приклейте бруски.</b> На кожну грань — три бруски ${P.blk}×20×40 мм, кожен навпроти середини сторони, впритул до гравійованої лінії з боку вікна. Промінь надівається на них, як ковпачок; крізь ПВХ — по одному саморізу 3,5×25 у брусок, отвори в ПВХ свердліть 4 мм.` : null,
+    '<b>Поставте промені.</b> Кожен промінь — на свою грань, на поліуретановий клей або «рідкі цвяхи» по торцю ПВХ. Сусідні промені сходяться кутами над ребрами ядра.'
+  ].filter(Boolean).map(s => `<li>${s}</li>`).join('');
+  cancelAnimationFrame(raf3d); raf3d = requestAnimationFrame(() => build3D(g));
+}
+function bind(){
+  const num = (k, lo, hi) => $('#i-' + k).addEventListener('change', e => { let v = parseFloat(String(e.target.value).replace(',', '.')); if (!isFinite(v)) v = DEF[k]; set({[k]: Math.min(hi, Math.max(lo, v))}); });
+  num('a', 100, 800); num('D', 400, 4000); num('over', 0, 2); num('n', 1, 60); num('gap', 0, 40); num('edge', 0, 60); num('tool', 1, 20); num('cl', 0, 20); num('blk', 0, 60); num('sw', 200, 4000); num('sh', 200, 4000); num('lkX', 4, 60); num('lkL', 6, 60); num('lkW', 6, 40); num('clr', 0, 1); num('lkSpare', 0, 20);
+  $('#i-t').addEventListener('change', e => { const v = parseFloat(String(e.target.value).replace(',', '.')); set(fitThick(isFinite(v) ? Math.min(25, Math.max(3, v)) : DEF.t)); });
+  $('#i-lkWin').addEventListener('change', e => set({lkWin: e.target.checked}));
+  $('#i-band').addEventListener('input', e => set({band: +e.target.value}));
+  $('#i-rr').addEventListener('input', e => set({rr: +e.target.value}));
+  $('#i-ex').addEventListener('input', () => { $('#o-ex').textContent = $('#i-ex').value + ' %'; build3D(geo()); });
+  $('#i-mark').addEventListener('change', e => set({mark: e.target.checked}));
+  $('#b-rays').addEventListener('click', () => set({rays: !P.rays}));
+  $('#b-auto').addEventListener('click', () => set({auto: !P.auto}));
+  $('#dl-dxf').addEventListener('click', dlDXF); $('#dl-one').addEventListener('click', dlOne);
+  $('#dl-svg').addEventListener('click', dlSVG); $('#dl-txt').addEventListener('click', dlTXT);
+  const dark = matchMedia('(prefers-color-scheme: dark)');
+  const showTheme = () => { const t = document.documentElement.dataset.theme || (dark.matches ? 'dark' : 'light'); $$('.theme button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)); };
+  $$('.theme button').forEach(b => b.addEventListener('click', () => { document.documentElement.dataset.theme = b.dataset.t; try{ localStorage.setItem('k-theme', b.dataset.t); }catch(e){} showTheme(); }));
+  showTheme();
+}
+init3D();
+bind();
+render();
+</script>
