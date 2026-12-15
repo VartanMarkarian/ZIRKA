@@ -186,6 +186,21 @@ input[type="range"]{width:100%;accent-color:var(--red);margin:0}
         </div>
         <label class="toggle" for="i-lkWin" data-hl="lock"><input type="checkbox" id="i-lkWin"> Вирізати замки з вирізів вікон</label>
       </div>
+      <div class="card" data-hl="block">
+        <h3>Бруски під промені</h3>
+        <p class="desc">На кожну грань — три бруски, на них сідає промінь і тримається саморізами крізь ПВХ. Бруски можна вирізати з тієї ж фанери пластинами й склеїти пачкою: з фанери 10 мм — дві пластини, з 8 мм — три.</p>
+        <div class="row">
+          <label class="field" for="i-blk">Висота бруска, мм<input type="number" id="i-blk" min="0" max="60" step="1"></label>
+          <label class="field" for="i-bL">Довжина, мм<input type="number" id="i-bL" min="20" max="120" step="1"></label>
+        </div>
+        <label class="toggle" for="i-mark"><input type="checkbox" id="i-mark"> Гравіювати розмітку брусків на гранях</label>
+        <label class="toggle" for="i-bCut"><input type="checkbox" id="i-bCut"> Вирізати бруски з фанери (окремий файл)</label>
+        <div class="row" id="b-box">
+          <label class="field" for="i-bN">Пластин у бруску<input type="number" id="i-bN" min="1" max="6" step="1"></label>
+          <label class="field" for="i-bSpare">Запасних брусків<input type="number" id="i-bSpare" min="0" max="20" step="1"></label>
+        </div>
+        <p class="note" id="b-info"></p>
+      </div>
       <div class="card">
         <h3>Розкрій</h3>
         <div class="label">Лист</div>
@@ -202,9 +217,7 @@ input[type="range"]{width:100%;accent-color:var(--red);margin:0}
         <div class="row">
           <label class="field" for="i-tool">Кінцева фреза, мм<input type="number" id="i-tool" min="1" max="20" step="0.5"></label>
           <label class="field" for="i-cl" data-hl="core">Ядро глибше, мм<input type="number" id="i-cl" min="0" max="20" step="0.5"></label>
-          <label class="field" for="i-blk" data-hl="block">Брусок, мм<input type="number" id="i-blk" min="0" max="60" step="1"></label>
         </div>
-        <label class="toggle" for="i-mark" data-hl="block"><input type="checkbox" id="i-mark"> Гравіювати розмітку брусків</label>
         <div class="hlg" data-hl="plate"><div class="label">Фанера (для ваги)</div>
         <div class="chips" id="c-ply"></div></div>
       </div>
@@ -242,9 +255,10 @@ input[type="range"]{width:100%;accent-color:var(--red);margin:0}
         <button class="secondary" id="dl-one" type="button">DXF однієї грані</button>
         <button class="secondary" id="dl-svg" type="button">SVG</button>
         <button class="secondary" id="dl-txt" type="button">Паспорт TXT</button>
+        <button class="secondary" id="dl-blk" type="button">DXF брусків</button>
       </div>
       <p class="note" id="dl-note" hidden></p>
-      <p class="desc">Шари в DXF: <b>V_FREZA</b> — шлях вершини V-фрези на глибину, вказану в паспорті; <b>CUT</b> — контур для кінцевої фрези, якщо скіс не фрезою; <b>VIKNO</b> — вікна наскрізь; <b>ROZMITKA</b> — гравіювання 0,5 мм під бруски; <b>LYCE</b> і <b>ZVOROT</b> — контури лиця й звороту для перевірки, їх не фрезерують.</p>
+      <p class="desc">Шари в DXF: <b>V_FREZA</b> — шлях вершини V-фрези на глибину, вказану в паспорті; <b>CUT</b> — контур для кінцевої фрези, якщо скіс не фрезою; <b>VIKNO</b> — вікна наскрізь; <b>ROZMITKA</b> — гравіювання 0,5 мм під бруски; <b>LYCE</b> і <b>ZVOROT</b> — контури лиця й звороту для перевірки, їх не фрезерують. У файлі брусків: <b>BRUSOK</b> — пластини брусків наскрізь, ззовні контуру; <b>ARKUSH</b> — розмір шматка фанери, який для них потрібен.</p>
     </div>
   </section>
 
@@ -271,7 +285,13 @@ const PLY = {birch: ['Береза', 680], poplar: ['Тополя', 450], pine: 
 // чим різати: фрезер ЧПК або лазер (лазер ріже лише прямо, без скосу, зате кути гострі й різ тонкий)
 const CUTS = {cnc: ['Фрезер ЧПК', 'скіс V-фрезою, фреза 6 мм'], laser: ['Лазер', 'прямий різ, гострі кути']};
 const LASER = () => P.cut === 'laser';
-const BRIDGE = 12;   // скільки фанери лишати між пазом і вікном
+const BRIDGE = 12;
+// бруски: пластини довжина × висота, склеєні пачкою; ширина бруска (від променя до вікна) = пластин × товщина фанери
+const blkN = () => P.bCut ? Math.max(1, Math.round(P.bN)) : 0;
+const blkW = () => P.bCut ? blkN() * P.t : 20;
+const blkCount = () => 3 * P.n + P.bSpare;
+const pl3 = (n, a, b, c) => { const d = n % 10, h = n % 100; return n + ' ' + (d === 1 && h !== 11 ? a : d >= 2 && d <= 4 && (h < 12 || h > 14) ? b : c); };
+const layersFor = t => { const lo = Math.max(1, Math.floor(20 / t)), hi = Math.ceil(20 / t); return Math.abs(lo * t - 20) < Math.abs(hi * t - 20) ? lo : hi; };   // скільки фанери лишати між пазом і вікном
 const MODES = {
   v: ['V-фрезою', 'скіс одразу на ЧПК',
       'Край кожної грані фрезерує V-фреза: вона водночас скошує його й відрізає грань. Потрібна фреза з кутом не менше 41,8°; найкраще — <b>45°</b>, тоді скіс майже точний і всередині шва лишається щілина в кілька десятих міліметра під клей.'],
@@ -280,7 +300,7 @@ const MODES = {
   sq: ['Без скосу', 'прямий край, щілина ззовні',
       'Грані з прямим краєм сходяться внутрішніми кутами, а ззовні на кожному ребрі лишається V-щілина. Її заповнюєте клеєм або шпаклівкою. Так найпростіше, але збирати менш точно.']
 };
-const DEF = {a: 300, D: 1600, t: 6, cut: 'cnc', mode: 'v', vb: 45, over: 0.5, band: 42, rr: 10, sheet: '900x900', sw: 900, sh: 1200, n: 20, gap: 4, edge: 10, tool: 6, cl: 0, blk: 20, pvc: 3, mark: true, lk: 2, lkX: 11, lkL: 15, lkW: 12, clr: 0.15, lkSpare: 2, lkWin: true, ply: 'birch', rays: true, auto: true};
+const DEF = {a: 300, D: 1600, t: 6, cut: 'cnc', mode: 'v', vb: 45, over: 0.5, band: 42, rr: 10, sheet: '900x900', sw: 900, sh: 1200, n: 20, gap: 4, edge: 10, tool: 6, cl: 0, blk: 20, bL: 40, bCut: true, bN: 2, bSpare: 3, pvc: 3, mark: true, lk: 2, lkX: 11, lkL: 15, lkW: 12, clr: 0.15, lkSpare: 2, lkWin: true, ply: 'birch', rays: true, auto: true};
 const KEY = 'k-yadro';
 let P = {...DEF};
 try{ Object.assign(P, JSON.parse(localStorage.getItem(KEY) || '{}')); }catch(e){}
@@ -317,7 +337,7 @@ function geo(){
   g.warn = [];
   if (P.mode === 'v' && P.vb / 2 * DEG < TH - 1e-4) g.warn.push(`Фреза ${P.vb}° надто гостра: скіс вийде крутішим за 20,9°, і грані впруться внутрішніми краями, не зійшовшись ззовні. Візьміть фрезу 45° або ширшу.`);
   if (g.win < 40) g.warn.push('Рамка надто широка: вікна майже не лишилось.');
-  if (P.mark && P.blk > 0 && P.band - g.s < g.mark + 20) g.warn.push('Рамка вузька для брусків: брусок 20 мм не вміститься між лінією розмітки й вікном. Зменште рамку чи брусок або зробіть рамку ширшою.');
+  if (P.mark && P.blk > 0 && P.band - g.s < g.mark + blkW()) g.warn.push('Рамка вузька для брусків: брусок ' + f0(blkW()) + ' мм завширшки не вміститься між лінією розмітки й вікном. Зменште рамку чи брусок або зробіть рамку ширшою.');
   if (g.H < 50) g.warn.push('Діаметр звізди замалий для такої основи променя.');
   g.lk = P.lk ? lockShape(g) : null;
   if (g.lk){
@@ -464,6 +484,25 @@ function nest(g){
   N.sheets.forEach(sh => { sh.tris = sh.tris.map(T); sh.locks = sh.locks.map(T); });
   return N;
 }
+function nestBlocks(){
+  const c = blkCount() * blkN(), w = P.bL, h = P.blk, m = LASER() ? Math.max(1, P.gap) + P.tool : P.tool + Math.max(1, P.gap), e = P.edge;
+  const [SW, SH] = sheetWH(), pages = [];
+  if (!c || h <= 0) return {pages, c, w, h};
+  const maxC = Math.max(1, Math.floor((Math.max(SW, SH) - 2 * e + m) / (w + m))), maxR = Math.max(1, Math.floor((Math.min(SW, SH) - 2 * e + m) / (h + m)));
+  let left = c;
+  while (left > 0){
+    const n = Math.min(left, maxC * maxR), cols = Math.min(maxC, Math.max(1, Math.ceil(Math.sqrt(n * (h + m) / (w + m))))), rows = Math.ceil(n / cols);
+    const pc = Math.min(maxC, Math.ceil(n / rows)), r = [];
+    for (let i = 0; i < n; i++){ const x = e + (i % pc) * (w + m), y = e + Math.floor(i / pc) * (h + m); r.push([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]); }
+    pages.push({W: Math.ceil(2 * e + pc * w + (pc - 1) * m), H: Math.ceil(2 * e + rows * h + (rows - 1) * m), rects: r}); left -= n;
+  }
+  return {pages, c, w, h};
+}
+function blocksSVG(B, pg, i){
+  const sw = Math.max(0.6, pg.W / 300);
+  const body = pg.rects.map(r => poly(r, '#b07a1c', sw, '', '#f6e7cf')).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${pg.W} ${pg.H}" role="img" aria-label="Пластини брусків ${i + 1}"><rect width="${pg.W}" height="${pg.H}" fill="#fff" stroke="#bbb" stroke-width="${sw}"/>${body}</svg>`;
+}
 /* ================= креслення ================= */
 const CL = {top: '#1d1410', bot: '#8a7a6c', tip: '#c3262e', cut: '#c3262e', win: '#2c5aa0', mark: '#2f7a3a', fp: '#e7dccb', slot: '#7a3fa0', lock: '#b5651d'};
 const poly = (pts, st, w, dash = '', fill = 'none') => `<polygon points="${pts.map(q => q[0].toFixed(2) + ',' + q[1].toFixed(2)).join(' ')}" fill="${fill}" stroke="${st}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
@@ -566,7 +605,7 @@ function dxfDoc(pages){   // pages: [{W, H, tris, locks, frame, label}]
     const ln = (a, b, layer, col) => o.push('0', 'LINE', '8', layer, '62', col, '10', X(a[0]), '20', Y(a[1]), '11', X(b[0]), '21', Y(b[1]));
     if (pg.frame) pl([[0, 0], [pg.W, 0], [pg.W, pg.H], [0, pg.H]], 'ARKUSH', '8');
     o.push('0', 'TEXT', '8', 'INFO', '62', '8', '10', X(0), '20', (-14).toFixed(3), '40', '8', '1', pg.label);
-    for (const [x, y, a] of pg.tris){
+    for (const [x, y, a] of pg.tris || []){
       const L = partLines(g, x, y, a);
       if (L.win.length) pl(L.win, 'VIKNO', '5');
       L.slots.forEach(r => pl(r, 'PAZ', '4'));
@@ -577,6 +616,7 @@ function dxfDoc(pages){   // pages: [{W, H, tris, locks, frame, label}]
       if (g.bot !== g.top) pl(L.bot, 'ZVOROT', '9');
     }
     for (const [x, y, a] of pg.locks || []) pl(lockAt(g.lk, x, y, a), 'ZAMOK', '6');
+    for (const r of pg.rects || []) pl(r, 'BRUSOK', '30');
     dx += pg.W + G;
   }
   o.push('0', 'ENDSEC', '0', 'EOF');
@@ -608,6 +648,13 @@ function passport(){
     L.push(`Паз у грані: ${f2(slotW())} мм уздовж ребра` + (LASER() ? ` у файлі (лазер розширить його на різ ${f2(P.tool)} мм, вийде ${f2(P.t + P.clr)} мм)` : '') + `, від ${f1(P.lkX - slotExt())} до ${f1(P.lkX + P.lkL + slotExt())} мм від краю лиця (на ${f1(slotExt())} мм довший за шип з кожного боку${LASER() ? '' : ': туди ховається заокруглення фрези біля шипа'}); ${P.lk} паз(и) на кожній стороні.`);
     L.push(`Виставте товщину фанери за фактичним заміром: паз = товщина + ${f2(P.clr)} мм.`);
   }
+  if (P.bCut && P.blk > 0){
+    const B = nestBlocks();
+    L.push('', `БРУСКИ: ${blkCount()} шт (по 3 на грань + ${P.bSpare} запасні), кожен ${f0(P.bL)} × ${f0(P.blk)} × ${f0(blkW())} мм.`);
+    L.push(`Брусок склеюється з ${blkN()} пластин фанери ${P.t} мм; пластина ${f0(P.bL)} × ${f0(P.blk)} мм; разом ${B.c} пластин (окремий файл, шар BRUSOK).`);
+    L.push(`Потрібен шматок фанери ${B.pages.map(pg => pg.W + ' × ' + pg.H).join(' + ')} мм — можна з обрізків листа граней.`);
+    L.push('Пачку клеїти ПВА чи поліуретаном під струбциною, шари — паралельно ребру грані: тоді саморіз крізь ПВХ іде поперек шарів і тримає міцніше.');
+  }
   L.push('', 'ЯДРО ЗІБРАНЕ');
   L.push(`Від центру до лиця грані: ${f1(g.rIn)} мм; між протилежними гранями ${f1(2 * g.rIn)} мм (перевірка).`);
   L.push(`Від центру до вершини: ${f1(g.A * K_OUT)} мм; між протилежними вершинами ${f1(2 * g.A * K_OUT)} мм.`);
@@ -631,6 +678,10 @@ function passport(){
   L.push('', `РОЗКРІЙ: лист ${sheetName()}, поле ${P.edge} мм, зазор ${P.gap} мм; до ${N.per} граней на листі, листів ${N.sheets.length}.`);
   return L.join('\r\n') + '\r\n';
 }
+function dlBLK(){ const B = nestBlocks(); if (!B.pages.length) return;
+  offerFile(dxfDoc(B.pages.map((pg, i) => ({W: pg.W, H: pg.H, rects: pg.rects, frame: true,
+    label: `brusky ${f0(P.bL)}x${f0(P.blk)} t${P.t}: ${pg.rects.length} pcs, piece ${pg.W}x${pg.H} mm` + (B.pages.length > 1 ? ` (${i + 1}/${B.pages.length})` : '')}))),
+    `yadro_brusky_${f0(P.bL)}x${f0(P.blk)}x${f0(blkW())}_t${P.t}${LASER() ? '_laser' : ''}.dxf`); }
 const dlTXT = () => offerFile(new Blob(['﻿' + passport()], {type: 'text/plain'}), `${fname()}_${sheetName()}_pasport.txt`);
 
 /* ================= 3D ================= */
@@ -696,7 +747,7 @@ const HLMAP = {
   window: {parts: ['window'], txt: g => g.win > 0 ? `Вікна ${f0(g.win)} мм у рамці ${f0(P.band)} мм` : 'Вікон немає'},
   slot:   {parts: ['slot', 'lock'], txt: () => P.lk ? `Пази й шипи замків: паз ${f2(slotW())} × ${f1(P.lkL + 2 * slotExt())} мм за ${f1(P.lkX - slotExt())} мм від краю` : 'Замків немає'},
   lock:   {parts: ['lock'], txt: () => P.lk ? `Замки: ${P.lk} на кожне з 30 ребер, ${30 * P.lk} шт + ${P.lkSpare} запасні` : 'Замків немає'},
-  block:  {parts: ['block'], txt: () => P.blk > 0 ? `Бруски ${f0(P.blk)}×20×40 мм під саморізи: по 3 на грань, 60 шт` : 'Брусків немає'},
+  block:  {parts: ['block'], txt: () => P.blk > 0 ? `Бруски ${f0(P.bL)}×${f0(blkW())}×${f0(P.blk)} мм під саморізи: по 3 на грань` + (P.bCut ? `, кожен з ${blkN()} пластин фанери` : '') : 'Брусків немає'},
   core:   {parts: ['plate', 'edge', 'window', 'slot', 'lock', 'block'], txt: g => `Ядро: між протилежними гранями ${f1(2 * g.rIn)} мм`}
 };
 const LINE = {ray: 0xc3262e};
@@ -711,18 +762,18 @@ function build3D(g){
   };
   mat('plate', 0xd8b47e); mat('edge', 0xc8955a); mat('window', 0xd8b47e); mat('slot', 0xd8b47e); mat('lock', 0xb5651d); mat('block', 0x9c6b3c); mat('ray', 0xf4ece0, 0.22);
   const E = {}; for (const k in parts) if (parts[k]) E[k] = new THREE.EdgesGeometry(parts[k], 25);
-  const rE = new THREE.EdgesGeometry(rg), bg = P.blk > 0 ? new THREE.BoxGeometry(40, 20, P.blk) : null, bE = bg && new THREE.EdgesGeometry(bg);
+  const rE = new THREE.EdgesGeometry(rg), nL = P.bCut ? blkN() : 1, lw = P.bCut ? P.t : 20, bg = P.blk > 0 ? new THREE.BoxGeometry(P.bL, lw, P.blk) : null, bE = bg && new THREE.EdgesGeometry(bg);
   const ico = new THREE.IcosahedronGeometry(g.A * K_OUT, 0), p = ico.attributes.position, ex = (+$('#i-ex').value || 0) / 100 * g.rIn * 0.6;
   V3.rCirc = g.A * K_OUT; V3.rays = [];
-  const rb = g.top / (2 * S3) - g.mark - 10;   // середина бруска від центру грані
+  const rb = g.top / (2 * S3) - g.mark - nL * lw / 2;   // середина бруска від центру грані
   for (let f = 0; f < p.count / 3; f++){
     const V = [0, 1, 2].map(k => new THREE.Vector3().fromBufferAttribute(p, f * 3 + k));
     const c = V[0].clone().add(V[1]).add(V[2]).multiplyScalar(1 / 3), n = c.clone().normalize();
     const e2 = V[0].clone().sub(c).normalize(), e1 = new THREE.Vector3().crossVectors(e2, n);
     const grp = new THREE.Group(); grp.matrixAutoUpdate = false; grp.matrix.makeBasis(e1, e2, n).setPosition(c.clone().addScaledVector(n, ex));
     for (const k in parts) if (parts[k]) grp.add(new THREE.Mesh(parts[k], M[k]), new THREE.LineSegments(E[k], LN[k]));
-    if (bg) for (const a of [150, 270, 30]){ const ar = a * DEG, b = new THREE.Mesh(bg, M.block), be = new THREE.LineSegments(bE, LN.block);
-      for (const o of [b, be]){ o.position.set(rb * Math.cos(ar), rb * Math.sin(ar), P.blk / 2); o.rotation.z = ar - Math.PI / 2; } grp.add(b, be); }
+    if (bg) for (const a of [150, 270, 30]) for (let j = 0; j < nL; j++){ const ar = a * DEG, b = new THREE.Mesh(bg, M.block), be = new THREE.LineSegments(bE, LN.block), rr = rb + (j - (nL - 1) / 2) * lw;
+      for (const o of [b, be]){ o.position.set(rr * Math.cos(ar), rr * Math.sin(ar), P.blk / 2); o.rotation.z = ar - Math.PI / 2; } grp.add(b, be); }
     const rm = new THREE.Mesh(rg, M.ray), re = new THREE.LineSegments(rE, LN.ray); rm.renderOrder = 2; rm.position.z = re.position.z = ex * 0.6 + (bg ? 0 : 0);
     const ray = new THREE.Group(); ray.add(rm, re); grp.add(ray); V3.rays.push(ray);
     w.add(grp);
@@ -770,7 +821,7 @@ function fitThick(t, o = {}){
   const Q = {...P, ...o, t}, laser = Q.cut === 'laser', xI = Q.mode === 'sq' ? 0 : t * Math.tan(TH);
   const ext = laser ? Q.tool / 2 + 0.3 : Math.min(Q.tool, t + Q.clr) / 2 + 0.5;
   const lkX = Math.max(8, Math.ceil(xI + Q.tool / 2 + 5)), band = Math.max(35, Math.ceil(lkX + Q.lkL + ext + BRIDGE));
-  return {...o, t, lkX, band};
+  return {...o, t, lkX, band, bN: layersFor(t)};
 }
 function setCut(c){
   const o = c === 'laser' ? {cut: c, mode: P.mode === 'v' ? 'sq' : P.mode, tool: 0.2, clr: 0.1, gap: 2} : {cut: c, mode: 'v', tool: 6, clr: 0.15, gap: 4};
@@ -795,18 +846,23 @@ function render(){
   $('#mode-d').innerHTML = MODES[P.mode][2] + (LASER() ? ' <b>Лазер</b> різати під кутом не вміє, тож скіс тут або прямий край, або знімаєте його потім вручну; кут між гранями однаково тримають замки.' : '');
   $('#v-box').hidden = P.mode !== 'v';
   $('#i-tool').closest('.field').style.opacity = P.mode === 'v' ? .55 : 1;
-  for (const k of ['a', 'D', 't', 'over', 'n', 'gap', 'edge', 'tool', 'cl', 'blk', 'sw', 'sh', 'lkX', 'lkL', 'lkW', 'clr', 'lkSpare']) if (document.activeElement !== $('#i-' + k)) $('#i-' + k).value = P[k];
+  for (const k of ['a', 'D', 't', 'over', 'n', 'gap', 'edge', 'tool', 'cl', 'blk', 'bL', 'bN', 'bSpare', 'sw', 'sh', 'lkX', 'lkL', 'lkW', 'clr', 'lkSpare']) if (document.activeElement !== $('#i-' + k)) $('#i-' + k).value = P[k];
   $('#i-band').value = P.band; $('#o-band').textContent = P.band + ' мм';
   $('#i-rr').value = P.rr; $('#o-rr').textContent = 'R' + P.rr + ' мм';
   $('#o-ex').textContent = $('#i-ex').value + ' %';
-  $('#i-mark').checked = P.mark;
+  $('#i-mark').checked = P.mark; $('#i-bCut').checked = P.bCut;
+  const BN = nestBlocks(); $('#b-box').hidden = $('#dl-blk').hidden = !P.bCut || P.blk <= 0;
+  $('#b-info').hidden = P.blk <= 0;
+  $('#b-info').innerHTML = P.blk <= 0 ? '' : P.bCut ? `Брусок ${f0(P.bL)} × ${f0(P.blk)} × <b>${f0(blkW())}</b> мм = ${blkN()} × ${P.t} мм. Разом ${pl3(blkCount(), 'брусок', 'бруски', 'брусків')}, ${pl3(BN.c, 'пластина', 'пластини', 'пластин')} ${f0(P.bL)} × ${f0(P.blk)} мм; потрібен шматок фанери ${BN.pages.map(pg => pg.W + ' × ' + pg.H).join(' + ')} мм.`
+    : `Бруски ${f0(P.bL)} × ${f0(P.blk)} × 20 мм — з готової рейки, ${blkCount()} шт.`;
   $('#b-rays').setAttribute('aria-pressed', P.rays); $('#b-auto').setAttribute('aria-pressed', P.auto);
   $('#stats').innerHTML = [
     `лице ${f1(g.top)} мм`, g.bot !== g.top ? `зворот ${f1(g.bot)} мм` : 'край прямий',
     `скіс ${f1(TH / DEG)}°`, `між гранями ${f1(2 * g.rIn)} мм`, `ядро ≈ ${f1(g.kg * 20)} кг`,
     g.lk ? `замків ${N.nLock}` + (N.inWin ? ` (${N.inWin} з вікон)` : '') : 'без замків',
+    P.bCut && P.blk > 0 ? `брусків ${blkCount()} × ${blkN()} пл.` : null,
     N.sheets.length ? `${N.sheets.length} ${N.sheets.length === 1 ? 'лист' : N.sheets.length < 5 ? 'листи' : 'листів'}` : 'не влазить на лист'
-  ].map(s => `<span>${s}</span>`).join('');
+  ].filter(Boolean).map(s => `<span>${s}</span>`).join('');
   const warn = g.warn.slice(); if (!N.per) warn.push('Грань не вміщається на обраний лист — візьміть більший.');
   if (N.lost) warn.push(`Не вмістилося ${N.lost} замків: зменште руку замка або візьміть більший лист.`);
   $('#warn').hidden = !warn.length; $('#warn').innerHTML = warn.map(s => `<span>${s}</span>`).join('');
@@ -836,6 +892,7 @@ function render(){
   $('#nums').innerHTML = `<table>${rows.map(([a, b, k]) => `<tr${k ? ' class="key"' : ''}><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`;
   // розкрій
   $('#sheets').innerHTML = N.sheets.map((sh, i) => `<figure>${sheetSVG(N, g, sh, i)}<figcaption>Аркуш ${i + 1} з ${N.sheets.length} · ${sheetName().replace('x', '×')} · ${[sh.tris.length ? sh.tris.length + ' граней' : '', sh.locks.length ? sh.locks.length + ' замків' : ''].filter(Boolean).join(', ')}</figcaption></figure>`).join('') || '<p class="desc">Грань не вміщається на цей лист.</p>';
+  if (P.bCut && P.blk > 0) $('#sheets').innerHTML += BN.pages.map((pg, i) => `<figure>${blocksSVG(BN, pg, i)}<figcaption>Бруски${BN.pages.length > 1 ? ` ${i + 1} з ${BN.pages.length}` : ''} · ${pl3(pg.rects.length, 'пластина', 'пластини', 'пластин')} ${f0(P.bL)}×${f0(P.blk)} · шматок ${pg.W}×${pg.H} мм</figcaption></figure>`).join('');
   // збирання
   $('#steps').innerHTML = [
     (LASER() ? `<b>Виріжте ${P.n} граней лазером.</b> Спершу гравіювання розмітки, потім замки, пази й вікна, а останнім — контур грані. Обгорілі кромки під клей пройдіть наждаком.` : `<b>Відфрезеруйте ${P.n} граней.</b> Лист лицем догори: спершу вікна наскрізь, потім гравіювання розмітки, а наприкінці край ${P.mode === 'v' ? `V-фрезою ${P.vb}° на глибину ${f1(g.d)} мм` : 'кінцевою фрезою'}.`)
@@ -846,24 +903,26 @@ function render(){
     '<b>Згорніть ядро.</b> Нанесіть поліуретановий клей або епоксидку на скоси й згинайте по скотчу: скоси лягають один на один, і грань сама стає під потрібним кутом. Останні шви проклеюйте через вікна.',
     `<b>Перевірте.</b> Відстань між протилежними гранями — ${f1(2 * g.rIn)} мм для всіх 10 пар. Поки клей не схопився, грані можна трохи підтягнути.`,
     '<b>Підсильте шви.</b> Зсередини через вікна пройдіть кожен шов смужкою склосітки на епоксидці або валиком клею. Після висихання зніміть скотч.',
-    P.mark && P.blk > 0 ? `<b>Приклейте бруски.</b> На кожну грань — три бруски ${P.blk}×20×40 мм, кожен навпроти середини сторони, впритул до гравійованої лінії з боку вікна. Промінь надівається на них, як ковпачок; крізь ПВХ — по одному саморізу 3,5×25 у брусок, отвори в ПВХ свердліть 4 мм.` : null,
+    P.bCut && P.blk > 0 ? `<b>Склейте бруски.</b> По ${pl3(blkN(), 'пластині', 'пластини', 'пластин')} ${f0(P.bL)}×${f0(P.blk)} мм в пачку на ПВА чи поліуретан, під струбцину. Вийде ${pl3(blkCount(), 'брусок', 'бруски', 'брусків')} ${f0(P.bL)}×${f0(P.blk)}×${f0(blkW())} мм. Шари ставте паралельно ребру грані — саморіз піде поперек шарів.` : null,
+    P.mark && P.blk > 0 ? `<b>Приклейте бруски.</b> На кожну грань — три бруски ${f0(P.bL)}×${f0(blkW())}×${f0(P.blk)} мм, кожен навпроти середини сторони, впритул до гравійованої лінії з боку вікна. Промінь надівається на них, як ковпачок; крізь ПВХ — по одному саморізу 3,5×25 у брусок, отвори в ПВХ свердліть 4 мм.` : null,
     '<b>Поставте промені.</b> Кожен промінь — на свою грань, на поліуретановий клей або «рідкі цвяхи» по торцю ПВХ. Сусідні промені сходяться кутами над ребрами ядра.'
   ].filter(Boolean).map(s => `<li>${s}</li>`).join('');
   cancelAnimationFrame(raf3d); raf3d = requestAnimationFrame(() => build3D(g));
 }
 function bind(){
   const num = (k, lo, hi) => $('#i-' + k).addEventListener('change', e => { let v = parseFloat(String(e.target.value).replace(',', '.')); if (!isFinite(v)) v = DEF[k]; set({[k]: Math.min(hi, Math.max(lo, v))}); });
-  num('a', 100, 800); num('D', 400, 4000); num('over', 0, 2); num('n', 1, 60); num('gap', 0, 40); num('edge', 0, 60); num('tool', 0.05, 20); num('cl', 0, 20); num('blk', 0, 60); num('sw', 200, 4000); num('sh', 200, 4000); num('lkX', 4, 60); num('lkL', 6, 60); num('lkW', 6, 40); num('clr', 0, 1); num('lkSpare', 0, 20);
+  num('a', 100, 800); num('D', 400, 4000); num('over', 0, 2); num('n', 1, 60); num('gap', 0, 40); num('edge', 0, 60); num('tool', 0.05, 20); num('cl', 0, 20); num('blk', 0, 60); num('sw', 200, 4000); num('sh', 200, 4000); num('lkX', 4, 60); num('lkL', 6, 60); num('lkW', 6, 40); num('clr', 0, 1); num('lkSpare', 0, 20); num('bL', 20, 120); num('bN', 1, 6); num('bSpare', 0, 20);
   $('#i-t').addEventListener('change', e => { const v = parseFloat(String(e.target.value).replace(',', '.')); set(fitThick(isFinite(v) ? Math.min(25, Math.max(3, v)) : DEF.t)); });
   $('#i-lkWin').addEventListener('change', e => set({lkWin: e.target.checked}));
   $('#i-band').addEventListener('input', e => set({band: +e.target.value}));
   $('#i-rr').addEventListener('input', e => set({rr: +e.target.value}));
   $('#i-ex').addEventListener('input', () => { $('#o-ex').textContent = $('#i-ex').value + ' %'; build3D(geo()); });
   $('#i-mark').addEventListener('change', e => set({mark: e.target.checked}));
+  $('#i-bCut').addEventListener('change', e => set({bCut: e.target.checked, bN: layersFor(P.t)}));
   $('#b-rays').addEventListener('click', () => set({rays: !P.rays}));
   $('#b-auto').addEventListener('click', () => set({auto: !P.auto}));
   $('#dl-dxf').addEventListener('click', dlDXF); $('#dl-one').addEventListener('click', dlOne);
-  $('#dl-svg').addEventListener('click', dlSVG); $('#dl-txt').addEventListener('click', dlTXT);
+  $('#dl-svg').addEventListener('click', dlSVG); $('#dl-txt').addEventListener('click', dlTXT); $('#dl-blk').addEventListener('click', dlBLK);
   // підсвічування: наведення мишею — поки курсор над налаштуванням, натискання чи фокус — до наступного вибору
   const panel = $('.panel'); let sticky = null;
   const pick = e => { const el = e.target.closest && e.target.closest('[data-hl]'); return el && panel.contains(el) ? el.dataset.hl : null; };
