@@ -195,7 +195,8 @@ input[type="range"]{width:100%;accent-color:var(--red);margin:0}
         </div>
         <label class="toggle" for="i-mark"><input type="checkbox" id="i-mark"> Гравіювати розмітку брусків на гранях</label>
         <label class="toggle" for="i-bCut"><input type="checkbox" id="i-bCut"> Вирізати бруски з фанери</label>
-        <label class="toggle" for="i-bOn"><input type="checkbox" id="i-bOn"> Розкласти пластини на листах граней — у вікнах і вільних кутах</label>
+        <label class="toggle" for="i-bOn"><input type="checkbox" id="i-bOn"> Розкласти пластини на листах граней</label>
+        <label class="toggle" for="i-bWin"><input type="checkbox" id="i-bWin"> Різати пластини й з вирізів вікон (інакше — лише на вільному місці листа)</label>
         <div class="row" id="b-box">
           <label class="field" for="i-bN">Пластин у бруску<input type="number" id="i-bN" min="1" max="6" step="1"></label>
           <label class="field" for="i-bSpare">Запасних брусків<input type="number" id="i-bSpare" min="0" max="20" step="1"></label>
@@ -302,7 +303,7 @@ const MODES = {
   sq: ['Без скосу', 'прямий край, щілина ззовні',
       'Грані з прямим краєм сходяться внутрішніми кутами, а ззовні на кожному ребрі лишається V-щілина. Її заповнюєте клеєм або шпаклівкою. Так найпростіше, але збирати менш точно.']
 };
-const DEF = {a: 300, D: 1600, t: 6, cut: 'cnc', mode: 'v', vb: 45, over: 0.5, band: 42, rr: 10, sheet: '900x900', sw: 900, sh: 1200, n: 20, gap: 4, edge: 10, tool: 6, cl: 0, blk: 20, bL: 40, bCut: true, bOn: true, bN: 2, bSpare: 3, pvc: 3, mark: true, lk: 2, lkX: 11, lkL: 15, lkW: 12, clr: 0.15, lkSpare: 2, lkWin: true, ply: 'birch', rays: true, auto: true};
+const DEF = {a: 300, D: 1600, t: 6, cut: 'cnc', mode: 'v', vb: 45, over: 0.5, band: 42, rr: 10, sheet: '900x900', sw: 900, sh: 1200, n: 20, gap: 4, edge: 10, tool: 6, cl: 0, blk: 20, bL: 40, bCut: true, bOn: true, bWin: true, bN: 2, bSpare: 3, pvc: 3, mark: true, lk: 2, lkX: 11, lkL: 15, lkW: 12, clr: 0.15, lkSpare: 2, lkWin: true, ply: 'birch', rays: true, auto: true};
 const KEY = 'k-yadro';
 let P = {...DEF};
 try{ Object.assign(P, JSON.parse(localStorage.getItem(KEY) || '{}')); }catch(e){}
@@ -533,7 +534,7 @@ function nest(g){
   let bl = N.nBlk;
   if (bl){
     const bw = P.bL, bh = P.blk, lkPts = loc.map(([x, y, d]) => lockAt(lk, x, y, d));
-    const wr = packWinRects(g, lkPts, bw, bh);
+    const wr = P.bWin ? packWinRects(g, lkPts, bw, bh) : [];
     for (const sh of N.sheets) for (const [x, y, dir] of sh.tris){ const a = (dir + 90) * DEG, c = Math.cos(a), s = Math.sin(a);
       for (const r of wr){ if (!bl) break; sh.rects.push(r.map(([px, py]) => [x + px * c - py * s, y + px * s + py * c])); bl--; N.bWin++; } }
     for (const sh of N.sheets){ if (!bl || !sh.tris.length) continue;
@@ -722,7 +723,7 @@ function passport(){
     const B = nestBlocks();
     L.push('', `БРУСКИ: ${blkCount()} шт (по 3 на грань + ${P.bSpare} запасні), кожен ${f0(P.bL)} × ${f0(P.blk)} × ${f0(blkW())} мм.`);
     L.push(`Брусок склеюється з ${blkN()} пластин фанери ${P.t} мм; пластина ${f0(P.bL)} × ${f0(P.blk)} мм; разом ${B.c} пластин.`);
-    L.push(P.bOn ? `Пластини розкладено на листах граней (шар BRUSOK): ${N.bWin} у вирізах вікон, ${N.bFree} у вільних місцях листа.` : `Потрібен шматок фанери ${B.pages.map(pg => pg.W + ' × ' + pg.H).join(' + ')} мм — можна з обрізків листа граней.`);
+    L.push(P.bOn ? `Пластини розкладено на листах граней (шар BRUSOK): ` + (N.bWin ? `${N.bWin} у вирізах вікон, ${N.bFree} у вільних місцях листа.` : `усі ${N.bFree} на вільному місці листа, вирізи вікон не використано.`) : `Потрібен шматок фанери ${B.pages.map(pg => pg.W + ' × ' + pg.H).join(' + ')} мм — можна з обрізків листа граней.`);
     L.push('Пачку клеїти ПВА чи поліуретаном під струбциною, шари — паралельно ребру грані: тоді саморіз крізь ПВХ іде поперек шарів і тримає міцніше.');
   }
   L.push('', 'ЯДРО ЗІБРАНЕ');
@@ -922,8 +923,9 @@ function render(){
   $('#o-ex').textContent = $('#i-ex').value + ' %';
   $('#i-mark').checked = P.mark; $('#i-bCut').checked = P.bCut;
   const BN = nestBlocks(); $('#b-box').hidden = $('#dl-blk').hidden = $('#i-bOn').closest('label').hidden = !P.bCut || P.blk <= 0; $('#i-bOn').checked = P.bOn;
+  $('#i-bWin').closest('label').hidden = !P.bCut || P.blk <= 0 || !P.bOn; $('#i-bWin').checked = P.bWin;
   $('#b-info').hidden = P.blk <= 0;
-  $('#b-info').innerHTML = P.blk <= 0 ? '' : P.bCut ? `Брусок ${f0(P.bL)} × ${f0(P.blk)} × <b>${f0(blkW())}</b> мм = ${blkN()} × ${P.t} мм. Разом ${pl3(blkCount(), 'брусок', 'бруски', 'брусків')}, ${pl3(BN.c, 'пластина', 'пластини', 'пластин')} ${f0(P.bL)} × ${f0(P.blk)} мм; ` + (P.bOn ? `${N.bWin} з них у вирізах вікон, ${N.bFree} у вільних місцях листа.` : `потрібен шматок фанери ${BN.pages.map(pg => pg.W + ' × ' + pg.H).join(' + ')} мм.`)
+  $('#b-info').innerHTML = P.blk <= 0 ? '' : P.bCut ? `Брусок ${f0(P.bL)} × ${f0(P.blk)} × <b>${f0(blkW())}</b> мм = ${blkN()} × ${P.t} мм. Разом ${pl3(blkCount(), 'брусок', 'бруски', 'брусків')}, ${pl3(BN.c, 'пластина', 'пластини', 'пластин')} ${f0(P.bL)} × ${f0(P.blk)} мм; ` + (P.bOn ? (N.bWin ? `${N.bWin} з них у вирізах вікон, ${N.bFree} у вільних місцях листа.` : 'усі на вільному місці листа, вирізи вікон вільні.') : `потрібен шматок фанери ${BN.pages.map(pg => pg.W + ' × ' + pg.H).join(' + ')} мм.`)
     : `Бруски ${f0(P.bL)} × ${f0(P.blk)} × 20 мм — з готової рейки, ${blkCount()} шт.`;
   $('#b-rays').setAttribute('aria-pressed', P.rays); $('#b-auto').setAttribute('aria-pressed', P.auto);
   $('#stats').innerHTML = [
@@ -990,6 +992,7 @@ function bind(){
   $('#i-mark').addEventListener('change', e => set({mark: e.target.checked}));
   $('#i-bCut').addEventListener('change', e => set({bCut: e.target.checked, bN: layersFor(P.t)}));
   $('#i-bOn').addEventListener('change', e => set({bOn: e.target.checked}));
+  $('#i-bWin').addEventListener('change', e => set({bWin: e.target.checked}));
   $('#b-rays').addEventListener('click', () => set({rays: !P.rays}));
   $('#b-auto').addEventListener('click', () => set({auto: !P.auto}));
   $('#dl-dxf').addEventListener('click', dlDXF); $('#dl-one').addEventListener('click', dlOne);
