@@ -149,7 +149,9 @@ input[type="range"]{width:100%;accent-color:var(--red);margin:0}
         <div class="hlg" data-hl="plate"><div class="label">Товщина фанери</div>
         <div class="chips" id="c-t"></div>
         <label class="field" for="i-t">Фактична товщина за заміром, мм<input type="number" id="i-t" min="3" max="25" step="0.1"></label></div>
-        <div class="hlg" data-hl="edge"><div class="label">Скіс країв</div>
+        <div class="hlg" data-hl="edge"><div class="label">Чим різати</div>
+        <div class="chips" id="c-cut"></div>
+        <div class="label">Скіс країв</div>
         <div class="chips" id="c-mode"></div>
         <p class="desc" id="mode-d"></p>
         <div id="v-box" class="row two">
@@ -256,10 +258,14 @@ const DIH = Math.acos(-Math.sqrt(5) / 3);          // кут між граням
 const TH = (Math.PI - DIH) / 2;                     // скіс кожного краю від прямого розрізу, 20,905°
 const K_IN = (3 + Math.sqrt(5)) / (4 * S3);         // від центру до грані / ребро
 const K_OUT = Math.sin(2 * Math.PI / 5);            // від центру до вершини / ребро
-const SHEETS = {'900x900': [900, 900], '1220x2440': [1220, 2440], '1250x2500': [1250, 2500], '1525x1525': [1525, 1525], '1525x3050': [1525, 3050], '1500x3000': [1500, 3000], 'own': null};
+const SHEETS = {'900x900': [900, 900], '1300x900': [1300, 900], '600x900': [600, 900], '1220x2440': [1220, 2440], '1250x2500': [1250, 2500], '1525x1525': [1525, 1525], '1525x3050': [1525, 3050], '1500x3000': [1500, 3000], 'own': null};
 const sheetWH = () => P.sheet === 'own' || !SHEETS[P.sheet] ? [P.sw, P.sh] : SHEETS[P.sheet];
 const sheetName = () => sheetWH().join('x');
 const PLY = {birch: ['Береза', 680], poplar: ['Тополя', 450], pine: ['Хвоя', 520]};
+// чим різати: фрезер ЧПК або лазер (лазер ріже лише прямо, без скосу, зате кути гострі й різ тонкий)
+const CUTS = {cnc: ['Фрезер ЧПК', 'скіс V-фрезою, фреза 6 мм'], laser: ['Лазер', 'прямий різ, гострі кути']};
+const LASER = () => P.cut === 'laser';
+const BRIDGE = 12;   // скільки фанери лишати між пазом і вікном
 const MODES = {
   v: ['V-фрезою', 'скіс одразу на ЧПК',
       'Край кожної грані фрезерує V-фреза: вона водночас скошує його й відрізає грань. Потрібна фреза з кутом не менше 41,8°; найкраще — <b>45°</b>, тоді скіс майже точний і всередині шва лишається щілина в кілька десятих міліметра під клей.'],
@@ -268,7 +274,7 @@ const MODES = {
   sq: ['Без скосу', 'прямий край, щілина ззовні',
       'Грані з прямим краєм сходяться внутрішніми кутами, а ззовні на кожному ребрі лишається V-щілина. Її заповнюєте клеєм або шпаклівкою. Так найпростіше, але збирати менш точно.']
 };
-const DEF = {a: 300, D: 1600, t: 6, mode: 'v', vb: 45, over: 0.5, band: 35, rr: 10, sheet: '900x900', sw: 900, sh: 1200, n: 20, gap: 4, edge: 10, tool: 6, cl: 0, blk: 20, pvc: 3, mark: true, lk: 2, lkX: 12, lkL: 15, lkW: 12, clr: 0.15, lkSpare: 2, lkWin: true, ply: 'birch', rays: true, auto: true};
+const DEF = {a: 300, D: 1600, t: 6, cut: 'cnc', mode: 'v', vb: 45, over: 0.5, band: 42, rr: 10, sheet: '900x900', sw: 900, sh: 1200, n: 20, gap: 4, edge: 10, tool: 6, cl: 0, blk: 20, pvc: 3, mark: true, lk: 2, lkX: 11, lkL: 15, lkW: 12, clr: 0.15, lkSpare: 2, lkWin: true, ply: 'birch', rays: true, auto: true};
 const KEY = 'k-yadro';
 let P = {...DEF};
 try{ Object.assign(P, JSON.parse(localStorage.getItem(KEY) || '{}')); }catch(e){}
@@ -309,10 +315,12 @@ function geo(){
   if (g.H < 50) g.warn.push('Діаметр звізди замалий для такої основи променя.');
   g.lk = P.lk ? lockShape(g) : null;
   if (g.lk){
-    const ext = Math.min(P.tool, P.t + P.clr) / 2;
+    const ext = slotExt();
     if (!g.lk.ok) g.warn.push('Паз надто близько до краю грані: збільште «паз від краю», щоб замок мав де триматися.');
-    if (g.win > 0 && P.lkX + P.lkL + ext > P.band - g.s - 2) g.warn.push('Паз заходить у вікно: зменште довжину шипа чи паз від краю або зробіть рамку ширшою.');
-    if (P.tool > P.t + P.clr) g.warn.push(`Фреза ${P.tool} мм ширша за паз ${f1(P.t + P.clr)} мм: для пазів і замків потрібна фреза до ${f1(P.t + P.clr)} мм.`);
+    const br = P.band - (P.lkX + P.lkL + ext);
+    if (g.win > 0 && br < 2) g.warn.push('Паз заходить у вікно: зменште довжину шипа чи паз від краю або зробіть рамку ширшою.');
+    else if (g.win > 0 && br < 8) g.warn.push(`Між пазом і вікном лише ${f1(br)} мм фанери — тут грань може тріснути, коли вбиваєте шип. Зробіть рамку ширшою, щоб лишалось хоча б ${BRIDGE} мм.`);
+    if (!LASER() && P.tool > P.t + P.clr) g.warn.push(`Фреза ${P.tool} мм ширша за паз ${f1(P.t + P.clr)} мм: для пазів і замків потрібна фреза до ${f1(P.t + P.clr)} мм.`);
     if (P.lk === 3 && P.mark && P.blk > 0) g.warn.push('Середній замок стоїть там, де брусок під саморіз: візьміть 2 замки на ребро або перенесіть брусок.');
   }
   return g;
@@ -320,20 +328,23 @@ function geo(){
 
 // замок-кутник у перерізі ребра: y — назовні, (0,0) — точка, де сходяться звороти двох граней.
 // Дві «руки» лягають на звороти граней під кутом 138,2°, шипи входять у пази граней.
+// паз довший за шип на радіус фрези й ще 0,5 мм з кожного боку: тоді заокруглення, яке фреза лишає в кутах біля шипа, ховається в пазу
+const slotExt = () => LASER() ? P.tool / 2 + 0.3 : Math.min(P.tool, P.t + P.clr) / 2 + 0.5;
+// ширина паза в кресленні: лазер сам розширює паз на ширину різу, тож у файлі паз вужчий на цю величину
+const slotW = () => P.t + P.clr - (LASER() ? P.tool : 0);
 const lkFracs = () => P.lk === 3 ? [-0.3, 0, 0.3] : P.lk === 2 ? [-0.25, 0.25] : [0];
 function lockShape(g){
-  const th = TH, rt = P.tool / 2, xI = P.mode === 'sq' ? 0 : g.sIdeal;
-  const p0 = P.lkX - xI, p1 = P.lkX + P.lkL - xI, h = P.t - 0.3, w = P.lkW, r0 = 2, r1 = p1 + 2 * rt + 4;
+  const th = TH, rt = P.tool / 2, ext = slotExt(), xI = P.mode === 'sq' ? 0 : g.sIdeal;
+  const p0 = P.lkX - xI, p1 = P.lkX + P.lkL - xI, h = P.t - 0.3, w = P.lkW, r0 = 3, r1 = p1 + ext + 5;
   const dA = [-Math.cos(th), -Math.sin(th)], nA = [-Math.sin(th), Math.cos(th)];
   const dB = [Math.cos(th), -Math.sin(th)], nB = [Math.sin(th), Math.cos(th)];
   const at = (d, n, a, b) => [d[0] * a + n[0] * b, d[1] * a + n[1] * b];
-  // T-подібні підрізи біля шипа, щоб кругла фреза не лишила заокруглень у кутах
-  const arm = (d, n) => [at(d, n, r0, 0), at(d, n, p0 - 2 * rt, 0), at(d, n, p0 - 2 * rt, -rt), at(d, n, p0, -rt), at(d, n, p0, h), at(d, n, p1, h),
-                         at(d, n, p1, -rt), at(d, n, p1 + 2 * rt, -rt), at(d, n, p1 + 2 * rt, 0), at(d, n, r1, 0), at(d, n, r1, -w)];
-  const poly = [[0, -r0], ...arm(dA, nA), [0, -w / Math.cos(th)], ...arm(dB, nB).reverse()];
+  // лише великі прямі ділянки: вершину зрізано прямо, а заокруглення фрези біля шипа ховається в довшому пазу
+  const arm = (d, n) => [at(d, n, r0, 0), at(d, n, p0, 0), at(d, n, p0, h), at(d, n, p1, h), at(d, n, p1, 0), at(d, n, r1, 0), at(d, n, r1, -w)];
+  const poly = [...arm(dA, nA), [0, -w / Math.cos(th)], ...arm(dB, nB).reverse()];
   const xs = poly.map(q => q[0]), ys = poly.map(q => q[1]);
   const bx = [Math.min(...xs), Math.max(...xs)], by = [Math.min(...ys), Math.max(...ys)], cx = (bx[0] + bx[1]) / 2, cy = (by[0] + by[1]) / 2;
-  return {poly, pts: poly.map(([x, y]) => [x - cx, -(y - cy)]), cw: bx[1] - bx[0], ch: by[1] - by[0], p0, p1, r1, h, w, xI, ok: p0 - 2 * rt > r0 + 0.5};
+  return {poly, pts: poly.map(([x, y]) => [x - cx, -(y - cy)]), cw: bx[1] - bx[0], ch: by[1] - by[0], p0, p1, r1, h, w, xI, rt, ok: p0 - rt > r0 + 1};
 }
 // замок на листі: dir — куди дивляться шипи (−90 — угору)
 function lockAt(lk, x, y, dir){ const a = (dir + 90) * DEG, c = Math.cos(a), s = Math.sin(a); return lk.pts.map(([px, py]) => [x + px * c - py * s, y + px * s + py * c]); }
@@ -400,7 +411,7 @@ function partLines(g, cx, cy, ang){
   L.win = g.win > 0 ? roundTri(g.win, g.rr, cx, cy, ang) : [];
   L.slots = [];
   if (P.lk){
-    const v = L.top, w = P.t + P.clr, ext = Math.min(P.tool, w) / 2, x0 = P.lkX - ext, x1 = P.lkX + P.lkL + ext;
+    const v = L.top, w = slotW(), ext = slotExt(), x0 = P.lkX - ext, x1 = P.lkX + P.lkL + ext;
     for (let k = 0; k < 3; k++){
       const a = v[k], b = v[(k + 1) % 3], M = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const u = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], nl = Math.hypot(cx - M[0], cy - M[1]), n = [(cx - M[0]) / nl, (cy - M[1]) / nl];
@@ -498,7 +509,7 @@ function sectSVG(g){
   const tx = (x, y, str, c = '#3a2417', a = 'middle', sz = 13) => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-family="IBM Plex Mono, Consolas, monospace" font-size="${sz}" fill="${c}" text-anchor="${a}">${str}</text>`;
   const pg = (pts, st, w, fill, dash = '') => poly(pts.map(S), st, w, dash, fill);
   pl.forEach(q => { s += pg(q.pts, '#5b3a22', 1.6, '#e9cf9f');
-    if (lk) s += pg([add(q.o0, q.u, P.lkX), add(q.o0, q.u, P.lkX + P.lkL), add(add(q.o0, q.u, P.lkX + P.lkL), q.n, -t), add(add(q.o0, q.u, P.lkX), q.n, -t)], CL.slot, 1, '#fbf6ec'); });
+    if (lk){ const e0 = P.lkX - slotExt(), e1 = P.lkX + P.lkL + slotExt(); s += pg([add(q.o0, q.u, e0), add(q.o0, q.u, e1), add(add(q.o0, q.u, e1), q.n, -t), add(add(q.o0, q.u, e0), q.n, -t)], CL.slot, 1, '#fbf6ec'); } });
   if (lk) s += pg(lk.poly, CL.lock, 1.6, 'rgba(214,150,80,.55)');
   const So = S(O);
   s += `<line x1="${So[0]}" y1="${So[1]}" x2="${So[0] - 46}" y2="${So[1] - 40}" stroke="#8a7a6c" stroke-width="1.2" stroke-dasharray="4 3"/><line x1="${So[0]}" y1="${So[1]}" x2="${So[0] + 46}" y2="${So[1] - 40}" stroke="#8a7a6c" stroke-width="1.2" stroke-dasharray="4 3"/>`;
@@ -537,7 +548,7 @@ async function offerFile(blob, name){
   try{ await dl.save({filename: name, data: blob}); say(zipped ? 'Збережено ZIP-архів із файлом DXF усередині: тут, на claude.ai, DXF напряму не зберігається.' : 'Файл збережено.'); }
   catch(e){ say(e && e.code === 'declined' ? 'Збереження скасовано.' : 'Не вдалося зберегти файл' + (e && e.code ? ` (${e.code})` : '') + '.'); }
 }
-const fname = () => `yadro_ikosaedr_a${P.a}_t${P.t}_${P.mode === 'v' ? 'V' + P.vb : P.mode}`;
+const fname = () => `yadro_ikosaedr_a${P.a}_t${P.t}_${LASER() ? 'laser_' : ''}${P.mode === 'v' ? 'V' + P.vb : P.mode}`;
 function dxfDoc(pages){   // pages: [{W, H, tris, locks, frame, label}]
   const o = ['0', 'SECTION', '2', 'HEADER', '9', '$INSUNITS', '70', '4', '9', '$MEASUREMENT', '70', '1', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES'];
   const G = 100, g = geo();
@@ -588,19 +599,29 @@ function passport(){
   if (g.lk){
     L.push('', `ЗАМКИ: ${P.lk} на кожне з 30 ребер + ${P.lkSpare} запасні = ${N.nLock} шт.` + (N.inWin ? ` ${N.inWin} з них вирізаються з вирізів вікон.` : ''));
     L.push(`Замок — кутник із тієї ж фанери: руки під кутом ${f2(DIH / DEG)}°, шип ${f1(P.lkL)} мм заввишки ${f1(g.lk.h)} мм.`);
-    L.push(`Паз у грані: ${f2(P.t + P.clr)} мм уздовж ребра, від ${f1(P.lkX)} до ${f1(P.lkX + P.lkL)} мм від краю лиця (з запасом на радіус фрези на кінцях); ${P.lk} паз(и) на кожній стороні.`);
+    L.push(`Паз у грані: ${f2(slotW())} мм уздовж ребра` + (LASER() ? ` у файлі (лазер розширить його на різ ${f2(P.tool)} мм, вийде ${f2(P.t + P.clr)} мм)` : '') + `, від ${f1(P.lkX - slotExt())} до ${f1(P.lkX + P.lkL + slotExt())} мм від краю лиця (на ${f1(slotExt())} мм довший за шип з кожного боку${LASER() ? '' : ': туди ховається заокруглення фрези біля шипа'}); ${P.lk} паз(и) на кожній стороні.`);
     L.push(`Виставте товщину фанери за фактичним заміром: паз = товщина + ${f2(P.clr)} мм.`);
   }
   L.push('', 'ЯДРО ЗІБРАНЕ');
   L.push(`Від центру до лиця грані: ${f1(g.rIn)} мм; між протилежними гранями ${f1(2 * g.rIn)} мм (перевірка).`);
   L.push(`Від центру до вершини: ${f1(g.A * K_OUT)} мм; між протилежними вершинами ${f1(2 * g.A * K_OUT)} мм.`);
   L.push(`Вага ядра (${PLY[P.ply][0].toLowerCase()}, ~${PLY[P.ply][1]} кг/м³): ≈ ${f1(g.kg * 20)} кг.`);
+  if (LASER()){
+    L.push('', 'ЛАЗЕР');
+    L.push('1. Шари ARKUSH, LYCE, ZVOROT, INFO не ріжуть.');
+    L.push(`2. ROZMITKA — гравіювання або слабкий різ на поверхні.`);
+    L.push(`3. Наскрізь, по лінії, без корекції на різ: ${g.lk ? 'ZAMOK, PAZ, ' : ''}VIKNO, а останнім — CUT (контур грані).`);
+    L.push(`4. Ширина різу ${f2(P.tool)} мм уже врахована в пазах. Спершу виріжте один паз і один замок на пробу: шип має входити щільно, від руки.`);
+    L.push('5. Обгорілу кромку під клей пройдіть наждаком.');
+  } else {
   L.push('', 'ФРЕЗЕРУВАННЯ');
   L.push('1. Лист кладете лицем догори. Шари ARKUSH, LYCE, ZVOROT, INFO не фрезерують.');
   L.push(`2. ${g.lk ? 'ZAMOK — кінцевою фрезою наскрізь, ззовні контуру (спершу, поки вікна ще тримаються). PAZ — наскрізь, усередину контуру. ' : ''}VIKNO — кінцевою фрезою наскрізь, усередину контуру (корекція всередину).`);
   L.push(`3. ROZMITKA — гравіювання 0,5 мм по лінії.`);
   if (P.mode === 'v') L.push(`4. V_FREZA — V-фреза ${P.vb}°, вершиною точно по лінії (без корекції), глибина ${f1(g.d)} мм від верху листа (лист ${P.t} мм + ${f1(P.over)} мм), за 3–4 проходи. Фреза діаметром щонайменше ${f1(2 * g.d * Math.tan(P.vb / 2 * DEG) + 1)} мм.`);
   else L.push(`4. CUT — кінцевою фрезою наскрізь, ззовні контуру (корекція назовні).` + (P.mode === 'saw' ? ` Потім зняти скіс ${f1(TH / DEG)}° так, щоб зворот став ${f1(g.bot)} мм.` : ''));
+  }
+  if (LASER() && P.mode === 'saw') L.push(`Після лазера зніміть скіс ${f1(TH / DEG)}° так, щоб зворот став ${f1(g.bot)} мм.`);
   L.push('', `РОЗКРІЙ: лист ${sheetName()}, поле ${P.edge} мм, зазор ${P.gap} мм; до ${N.per} граней на листі, листів ${N.sheets.length}.`);
   return L.join('\r\n') + '\r\n';
 }
@@ -667,7 +688,7 @@ const HLMAP = {
   plate:  {parts: ['plate', 'edge', 'window', 'slot'], txt: () => `20 граней з фанери ${f1(P.t)} мм`},
   edge:   {parts: ['edge'], txt: () => `Скошені краї: тут сходяться сусідні грані, скіс ${f1(TH / DEG)}°`},
   window: {parts: ['window'], txt: g => g.win > 0 ? `Вікна ${f0(g.win)} мм у рамці ${f0(P.band)} мм` : 'Вікон немає'},
-  slot:   {parts: ['slot', 'lock'], txt: () => P.lk ? `Пази й шипи замків: паз ${f1(P.t + P.clr)} × ${f0(P.lkL)} мм за ${f0(P.lkX)} мм від краю` : 'Замків немає'},
+  slot:   {parts: ['slot', 'lock'], txt: () => P.lk ? `Пази й шипи замків: паз ${f2(slotW())} × ${f1(P.lkL + 2 * slotExt())} мм за ${f1(P.lkX - slotExt())} мм від краю` : 'Замків немає'},
   lock:   {parts: ['lock'], txt: () => P.lk ? `Замки: ${P.lk} на кожне з 30 ребер, ${30 * P.lk} шт + ${P.lkSpare} запасні` : 'Замків немає'},
   block:  {parts: ['block'], txt: () => P.blk > 0 ? `Бруски ${f0(P.blk)}×20×40 мм під саморізи: по 3 на грань, 60 шт` : 'Брусків немає'},
   core:   {parts: ['plate', 'edge', 'window', 'slot', 'lock', 'block'], txt: g => `Ядро: між протилежними гранями ${f1(2 * g.rIn)} мм`}
@@ -739,24 +760,33 @@ function chips(el, items, cur, on){
 }
 function set(o){ Object.assign(P, o); save(); render(); }
 // під іншу товщину: паз далі від скосу, рамка ширша, щоб паз не заходив у вікно
-function fitThick(t){
-  const tb = P.mode === 'v' ? Math.tan(Math.max(P.vb / 2 * DEG, TH)) : Math.tan(TH), xI = P.mode === 'sq' ? 0 : t * Math.tan(TH);
-  const lkX = Math.ceil(xI + P.tool + 3), band = Math.max(35, Math.ceil(lkX + P.lkL + P.tool / 2 + (P.mode === 'sq' ? 0 : t * tb) + 2));
-  return {t, lkX, band};
+function fitThick(t, o = {}){
+  const Q = {...P, ...o, t}, laser = Q.cut === 'laser', xI = Q.mode === 'sq' ? 0 : t * Math.tan(TH);
+  const ext = laser ? Q.tool / 2 + 0.3 : Math.min(Q.tool, t + Q.clr) / 2 + 0.5;
+  const lkX = Math.max(8, Math.ceil(xI + Q.tool / 2 + 5)), band = Math.max(35, Math.ceil(lkX + Q.lkL + ext + BRIDGE));
+  return {...o, t, lkX, band};
+}
+function setCut(c){
+  const o = c === 'laser' ? {cut: c, mode: P.mode === 'v' ? 'sq' : P.mode, tool: 0.2, clr: 0.1, gap: 2} : {cut: c, mode: 'v', tool: 6, clr: 0.15, gap: 4};
+  set(fitThick(P.t, o));
 }
 let raf3d = 0;
 function render(){
+  if (LASER() && P.mode === 'v') P.mode = 'sq';
   const g = geo(), N = nest(g);
   chips($('#c-t'), [4, 6, 8, 9, 10, 12, 15].map(v => [v, v + ' мм']), P.t, v => set(fitThick(+v)));
+  chips($('#c-cut'), Object.entries(CUTS).map(([k, m]) => [k, m[0], m[1]]), P.cut, setCut);
   chips($('#c-lk'), [[0, 'Без замків'], [2, '2 на ребро', '60 шт + запас'], [3, '3 на ребро', '90 шт + запас']], P.lk, v => set({lk: +v}));
   $('#lk-box').hidden = $('#i-lkWin').closest('label').hidden = !P.lk;
   $('#i-lkWin').checked = P.lkWin;
-  chips($('#c-mode'), Object.entries(MODES).map(([k, m]) => [k, m[0], m[1]]), P.mode, v => set({mode: v}));
+  chips($('#c-mode'), Object.entries(MODES).filter(([k]) => !(LASER() && k === 'v')).map(([k, m]) => [k, m[0], k === 'saw' && LASER() ? 'лазер ріже прямо, скіс потім' : m[1]]), P.mode, v => set(fitThick(P.t, {mode: v})));
+  $('#i-tool').closest('label').firstChild.textContent = LASER() ? 'Ширина різу лазера, мм' : 'Кінцева фреза, мм';
+  $('#i-tool').step = LASER() ? 0.05 : 0.5; $('#i-tool').min = LASER() ? 0.05 : 1;
   chips($('#c-vb'), [45, 60, 90].map(v => [v, v + '°']), P.vb, v => set({vb: +v}));
   chips($('#c-sheet'), Object.keys(SHEETS).map(k => [k, k === 'own' ? 'Свій' : k.replace('x', '×')]), P.sheet, v => set({sheet: v}));
   $('#own-box').hidden = P.sheet !== 'own';
   chips($('#c-ply'), Object.entries(PLY).map(([k, v]) => [k, v[0], `~${v[1]} кг/м³`]), P.ply, v => set({ply: v}));
-  $('#mode-d').innerHTML = MODES[P.mode][2];
+  $('#mode-d').innerHTML = MODES[P.mode][2] + (LASER() ? ' <b>Лазер</b> різати під кутом не вміє, тож скіс тут або прямий край, або знімаєте його потім вручну; кут між гранями однаково тримають замки.' : '');
   $('#v-box').hidden = P.mode !== 'v';
   $('#i-tool').closest('.field').style.opacity = P.mode === 'v' ? .55 : 1;
   for (const k of ['a', 'D', 't', 'over', 'n', 'gap', 'edge', 'tool', 'cl', 'blk', 'sw', 'sh', 'lkX', 'lkL', 'lkW', 'clr', 'lkSpare']) if (document.activeElement !== $('#i-' + k)) $('#i-' + k).value = P[k];
@@ -789,7 +819,8 @@ function render(){
     P.mode === 'v' ? ['Глибина V-фрези від верху', f1(g.d) + ' мм', 1] : null,
     P.mode === 'v' ? ['Шлях V-фрези — трикутник', f2(g.tip) + ' мм'] : null,
     g.win > 0 ? ['Вікно', `${f1(g.win)} мм, R${f1(g.rr)}`] : null,
-    g.lk ? ['Паз під замок', `${f2(P.t + P.clr)} × ${f0(P.lkL)} мм, ${P.lk} на сторону`] : null,
+    g.lk ? ['Паз під замок' + (LASER() ? ' (у файлі, лазер розширить на різ)' : ''), `${f2(slotW())} × ${f1(P.lkL + 2 * slotExt())} мм, ${P.lk} на сторону`] : null,
+    g.lk && g.win > 0 ? ['Фанера між пазом і вікном', f1(P.band - P.lkX - P.lkL - slotExt()) + ' мм'] : null,
     g.lk ? ['Замків разом', `${30 * P.lk + P.lkSpare} шт`] : null,
     P.mark && P.blk > 0 ? ['Розмітка брусків від краю лиця', f1(g.mark) + ' мм'] : null,
     ['Від центру до грані', f1(g.rIn) + ' мм'], ['Між протилежними гранями', f1(2 * g.rIn) + ' мм', 1],
@@ -801,7 +832,8 @@ function render(){
   $('#sheets').innerHTML = N.sheets.map((sh, i) => `<figure>${sheetSVG(N, g, sh, i)}<figcaption>Аркуш ${i + 1} з ${N.sheets.length} · ${sheetName().replace('x', '×')} · ${[sh.tris.length ? sh.tris.length + ' граней' : '', sh.locks.length ? sh.locks.length + ' замків' : ''].filter(Boolean).join(', ')}</figcaption></figure>`).join('') || '<p class="desc">Грань не вміщається на цей лист.</p>';
   // збирання
   $('#steps').innerHTML = [
-    `<b>Відфрезеруйте ${P.n} граней.</b> Лист лицем догори: спершу вікна наскрізь, потім гравіювання розмітки, а наприкінці край ${P.mode === 'v' ? `V-фрезою ${P.vb}° на глибину ${f1(g.d)} мм` : 'кінцевою фрезою'}. Перевірте першу грань: лице ${f1(g.top)} мм, зворот ${f1(g.bot)} мм.`,
+    (LASER() ? `<b>Виріжте ${P.n} граней лазером.</b> Спершу гравіювання розмітки, потім замки, пази й вікна, а останнім — контур грані. Обгорілі кромки під клей пройдіть наждаком.` : `<b>Відфрезеруйте ${P.n} граней.</b> Лист лицем догори: спершу вікна наскрізь, потім гравіювання розмітки, а наприкінці край ${P.mode === 'v' ? `V-фрезою ${P.vb}° на глибину ${f1(g.d)} мм` : 'кінцевою фрезою'}.`)
+    + ` Перевірте першу грань: лице ${f1(g.top)} мм, зворот ${f1(g.bot)} мм.`,
     P.mode === 'saw' ? `<b>Зніміть скіс.</b> На кожному краї ${f1(TH / DEG)}° від прямого, лице лишається цілим, зворот стає ${f1(g.bot)} мм.` : null,
     g.lk ? null : '<b>Складіть розгортку.</b> Покладіть грані лицем догори смужкою з 10 трикутників (вершини по черзі вгору й униз), а зверху й знизу на кожен п\'ятий трикутник ще по 5 — вийде «шапка» з 5 граней навколо верхньої вершини й така сама внизу. Скріпіть сусідні лиця малярним скотчем, він працює як шарнір.',
     g.lk ? `<b>Вставте замки.</b> У кожну грань у пази однієї-двох сторін вставте замки шипами (рука замка лягає на зворот грані), на клей. Наступну грань насуньте пазами на вільні шипи — вона стане рівно під ${f1(DIH / DEG)}°, скоси зійдуться. Останню грань опускайте згори: усі три її сторони сядуть на шипи одночасно.` :
@@ -815,7 +847,7 @@ function render(){
 }
 function bind(){
   const num = (k, lo, hi) => $('#i-' + k).addEventListener('change', e => { let v = parseFloat(String(e.target.value).replace(',', '.')); if (!isFinite(v)) v = DEF[k]; set({[k]: Math.min(hi, Math.max(lo, v))}); });
-  num('a', 100, 800); num('D', 400, 4000); num('over', 0, 2); num('n', 1, 60); num('gap', 0, 40); num('edge', 0, 60); num('tool', 1, 20); num('cl', 0, 20); num('blk', 0, 60); num('sw', 200, 4000); num('sh', 200, 4000); num('lkX', 4, 60); num('lkL', 6, 60); num('lkW', 6, 40); num('clr', 0, 1); num('lkSpare', 0, 20);
+  num('a', 100, 800); num('D', 400, 4000); num('over', 0, 2); num('n', 1, 60); num('gap', 0, 40); num('edge', 0, 60); num('tool', 0.05, 20); num('cl', 0, 20); num('blk', 0, 60); num('sw', 200, 4000); num('sh', 200, 4000); num('lkX', 4, 60); num('lkL', 6, 60); num('lkW', 6, 40); num('clr', 0, 1); num('lkSpare', 0, 20);
   $('#i-t').addEventListener('change', e => { const v = parseFloat(String(e.target.value).replace(',', '.')); set(fitThick(isFinite(v) ? Math.min(25, Math.max(3, v)) : DEF.t)); });
   $('#i-lkWin').addEventListener('change', e => set({lkWin: e.target.checked}));
   $('#i-band').addEventListener('input', e => set({band: +e.target.value}));
