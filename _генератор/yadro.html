@@ -188,7 +188,8 @@ input[type="range"]{width:100%;accent-color:var(--red);margin:0}
           <label class="field" for="i-bL">Довжина, мм<input type="number" id="i-bL" min="20" max="120" step="1"></label>
         </div>
         <label class="toggle" for="i-mark"><input type="checkbox" id="i-mark"> Гравіювати розмітку брусків на гранях</label>
-        <label class="toggle" for="i-bCut"><input type="checkbox" id="i-bCut"> Вирізати бруски з фанери (окремий файл)</label>
+        <label class="toggle" for="i-bCut"><input type="checkbox" id="i-bCut"> Вирізати бруски з фанери</label>
+        <label class="toggle" for="i-bOn"><input type="checkbox" id="i-bOn"> Розкласти пластини на листах граней — у вікнах і вільних кутах</label>
         <div class="row" id="b-box">
           <label class="field" for="i-bN">Пластин у бруску<input type="number" id="i-bN" min="1" max="6" step="1"></label>
           <label class="field" for="i-bSpare">Запасних брусків<input type="number" id="i-bSpare" min="0" max="20" step="1"></label>
@@ -249,7 +250,7 @@ input[type="range"]{width:100%;accent-color:var(--red);margin:0}
         <button class="secondary" id="dl-one" type="button">DXF однієї грані</button>
         <button class="secondary" id="dl-svg" type="button">SVG</button>
         <button class="secondary" id="dl-txt" type="button">Паспорт TXT</button>
-        <button class="secondary" id="dl-blk" type="button">DXF брусків</button>
+        <button class="secondary" id="dl-blk" type="button">DXF брусків окремо</button>
       </div>
       <p class="note" id="dl-note" hidden></p>
       <p class="desc">Шари в DXF: <b>V_FREZA</b> — шлях вершини V-фрези на глибину, вказану в паспорті; <b>CUT</b> — контур для кінцевої фрези, якщо скіс не фрезою; <b>VIKNO</b> — вікна наскрізь; <b>ROZMITKA</b> — гравіювання 0,5 мм під бруски; <b>LYCE</b> і <b>ZVOROT</b> — контури лиця й звороту для перевірки, їх не фрезерують. У файлі брусків: <b>BRUSOK</b> — пластини брусків наскрізь, ззовні контуру; <b>ARKUSH</b> — розмір шматка фанери, який для них потрібен.</p>
@@ -284,6 +285,7 @@ const BRIDGE = 12;
 const blkN = () => P.bCut ? Math.max(1, Math.round(P.bN)) : 0;
 const blkW = () => P.bCut ? blkN() * P.t : 20;
 const blkCount = () => 3 * P.n + P.bSpare;
+const blkOnSheet = () => P.bCut && P.bOn && P.blk > 0;
 const pl3 = (n, a, b, c) => { const d = n % 10, h = n % 100; return n + ' ' + (d === 1 && h !== 11 ? a : d >= 2 && d <= 4 && (h < 12 || h > 14) ? b : c); };
 const layersFor = t => { const lo = Math.max(1, Math.floor(20 / t)), hi = Math.ceil(20 / t); return Math.abs(lo * t - 20) < Math.abs(hi * t - 20) ? lo : hi; };   // скільки фанери лишати між пазом і вікном
 const MODES = {
@@ -294,7 +296,7 @@ const MODES = {
   sq: ['Без скосу', 'прямий край, щілина ззовні',
       'Грані з прямим краєм сходяться внутрішніми кутами, а ззовні на кожному ребрі лишається V-щілина. Її заповнюєте клеєм або шпаклівкою. Так найпростіше, але збирати менш точно.']
 };
-const DEF = {a: 300, D: 1600, t: 6, cut: 'cnc', mode: 'v', vb: 45, over: 0.5, band: 42, rr: 10, sheet: '900x900', sw: 900, sh: 1200, n: 20, gap: 4, edge: 10, tool: 6, cl: 0, blk: 20, bL: 40, bCut: true, bN: 2, bSpare: 3, pvc: 3, mark: true, lk: 2, lkX: 11, lkL: 15, lkW: 12, clr: 0.15, lkSpare: 2, lkWin: true, ply: 'birch', rays: true, auto: true};
+const DEF = {a: 300, D: 1600, t: 6, cut: 'cnc', mode: 'v', vb: 45, over: 0.5, band: 42, rr: 10, sheet: '900x900', sw: 900, sh: 1200, n: 20, gap: 4, edge: 10, tool: 6, cl: 0, blk: 20, bL: 40, bCut: true, bOn: true, bN: 2, bSpare: 3, pvc: 3, mark: true, lk: 2, lkX: 11, lkL: 15, lkW: 12, clr: 0.15, lkSpare: 2, lkWin: true, ply: 'birch', rays: true, auto: true};
 const KEY = 'k-yadro';
 let P = {...DEF};
 try{ Object.assign(P, JSON.parse(localStorage.getItem(KEY) || '{}')); }catch(e){}
@@ -387,6 +389,50 @@ function packWin(g, lk, need){
   }
   return out;
 }
+// прямокутники й опуклі багатокутники для пакування пластин брусків
+const rectAt = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+const bbox = pts => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const [x, y] of pts){ if (x < a) a = x; if (y < b) b = y; if (x > c) c = x; if (y > d) d = y; } return [a, b, c, d]; };
+const bbHit = (A, B, m) => A[0] < B[2] + m && B[0] < A[2] + m && A[1] < B[3] + m && B[1] < A[3] + m;
+function inConvex(q, V){ let sg = 0; for (let i = 0; i < V.length; i++){ const a = V[i], b = V[(i + 1) % V.length], c = Math.sign((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])); if (c){ if (sg && c !== sg) return false; sg = c; } } return true; }
+function segCross(a, b, c, d){ const o = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; }
+function polyDist(A, B){
+  if (A.some(q => inConvex(q, B)) || B.some(q => inConvex(q, A))) return 0;
+  let d = Infinity;
+  for (let i = 0; i < A.length; i++){ const a = A[i], a2 = A[(i + 1) % A.length];
+    for (let j = 0; j < B.length; j++){ const b = B[j], b2 = B[(j + 1) % B.length]; if (segCross(a, a2, b, b2)) return 0; d = Math.min(d, segDist(a, b, b2), segDist(b, a, a2)); } }
+  return d;
+}
+// пластини брусків у вирізі вікна (координати вікна вершиною вгору), обминаючи замки, що вже там стоять
+function packWinRects(g, locks, w, h){
+  if (g.win <= 0) return [];
+  const m = P.tool + Math.max(1, P.gap), rr = g.rr, Ts = tri(g.win - 2 * S3 * rr, 0, 0, -90), Tm = tri(g.win - 2 * S3 * m, 0, 0, -90);
+  const inside = q => rr >= m ? distTri(q, Ts) <= rr - m + 1e-9 : distTri(q, Tm) <= 1e-9;
+  const rho = g.win / (2 * S3), out = [], occ = locks.map(bbox);
+  for (let y = rho; y > -2 * rho; y -= 1) for (let x = -g.win / 2; x <= g.win / 2; x += 1)
+    for (const [ww, hh] of [[w, h], [h, w]]){ const r = rectAt(x, y - hh, ww, hh), b = bbox(r);
+      if (occ.some(o => bbHit(o, b, m))) continue;
+      if (r.every(inside)){ out.push(r); occ.push(b); break; } }
+  return out;
+}
+// пластини у вільному місці листа: обминаючи грані (їхній слід фрези) й усе, що вже розкладено
+function scanFree(x0, y0, x1, y1, fps, occ, w, h, m, need){
+  const out = [];
+  for (let y = y0; y + Math.min(w, h) <= y1 + 1e-9 && out.length < need; y += 2)
+    for (let x = x0; x + Math.min(w, h) <= x1 + 1e-9 && out.length < need; x += 2)
+      for (const [ww, hh] of [[w, h], [h, w]]){
+        if (x + ww > x1 + 1e-9 || y + hh > y1 + 1e-9) continue;
+        const r = rectAt(x, y, ww, hh), b = bbox(r);
+        if (occ.some(o => bbHit(o, b, m))) continue;
+        if (fps.some(f => bbHit(f.b, b, m) && polyDist(r, f.p) < m - 1e-9)) continue;
+        out.push(r); occ.push(b); break;
+      }
+  return out;
+}
+function rectGrid(x0, y0, x1, y1, w, h, m, need){
+  const out = [];
+  for (let y = y0; y + h <= y1 + 1e-9 && out.length < need; y += h + m) for (let x = x0; x + w <= x1 + 1e-9 && out.length < need; x += w + m) out.push(rectAt(x, y, w, h));
+  return out;
+}
 function grid(x0, y0, x1, y1, lk, m, need){
   const out = [];
   for (let y = y0 + lk.ch / 2; y + lk.ch / 2 <= y1 && out.length < need; y += lk.ch + m)
@@ -456,7 +502,9 @@ function nest(g){
   const fit = (w, hh) => { const n = w - 2 * e >= F ? Math.floor((w - 2 * e - F) / p) + 1 : 0, mm = Math.floor((hh - 2 * e + gp) / hr); return {n, m: mm, per: n * mm}; };
   const A1 = fit(W, H), A2 = fit(H, W), rot = A2.per > A1.per, best = rot ? A2 : A1, Wf = rot ? H : W, Hf = rot ? W : H;
   const T = q => rot ? [q[1], q[0], 90 - q[2]] : q;   // грані й замки симетричні, тож дзеркало = поворот
-  const N = {W, H, sheets: [], per: best.per, nLock: lk ? 30 * P.lk + P.lkSpare : 0, inWin: 0};
+  const TP = r => rot ? r.map(([x, y]) => [y, x]) : r;
+  const N = {W, H, sheets: [], per: best.per, nLock: lk ? 30 * P.lk + P.lkSpare : 0, inWin: 0, nBlk: blkOnSheet() ? blkCount() * blkN() : 0, bWin: 0, bFree: 0};
+  let loc = [];
   let left = N.nLock;
   if (best.per){
     const slots = [];
@@ -464,18 +512,39 @@ function nest(g){
       const up = (k + r) % 2 === 0, x = e + F / 2 + k * p, y0 = e + r * hr;
       slots.push([x, y0 + (up ? 2 * h / 3 : h / 3), up ? -90 : 90]);
     }
-    for (let i = 0; i < P.n; ){ const cnt = Math.min(best.per, P.n - i); N.sheets.push({tris: slots.slice(0, cnt), locks: [], rows: Math.ceil(cnt / best.n)}); i += cnt; }
+    for (let i = 0; i < P.n; ){ const cnt = Math.min(best.per, P.n - i); N.sheets.push({tris: slots.slice(0, cnt), locks: [], rects: [], rows: Math.ceil(cnt / best.n)}); i += cnt; }
     if (lk && left && P.lkWin){
-      const loc = packWin(g, lk, Math.ceil(left / P.n));
+      loc = packWin(g, lk, Math.ceil(left / P.n));
       for (const sh of N.sheets) for (const [x, y, dir] of sh.tris){ const a = (dir + 90) * DEG, c = Math.cos(a), s = Math.sin(a);
         for (const [lx, ly, ld] of loc){ if (!left) break; sh.locks.push([x + lx * c - ly * s, y + lx * s + ly * c, ld + dir + 90]); left--; N.inWin++; } }
     }
     for (const sh of N.sheets){ if (!lk || !left) break;
       const got = grid(e + P.tool, e + sh.rows * hr - gp + m, Wf - e - P.tool, Hf - e - P.tool, lk, m, left); sh.locks.push(...got); left -= got.length; }
   }
-  while (lk && left > 0){ const got = grid(e + P.tool, e + P.tool, Wf - e - P.tool, Hf - e - P.tool, lk, m, left); if (!got.length) break; N.sheets.push({tris: [], locks: got, rows: 0}); left -= got.length; }
+  while (lk && left > 0){ const got = grid(e + P.tool, e + P.tool, Wf - e - P.tool, Hf - e - P.tool, lk, m, left); if (!got.length) break; N.sheets.push({tris: [], locks: got, rects: [], rows: 0}); left -= got.length; }
   N.lost = left;
-  N.sheets.forEach(sh => { sh.tris = sh.tris.map(T); sh.locks = sh.locks.map(T); });
+  // пластини брусків: спершу у вирізи вікон, потім у вільні кути біля країв листа, далі під гранями й на окремих листах
+  let bl = N.nBlk;
+  if (bl){
+    const bw = P.bL, bh = P.blk, lkPts = loc.map(([x, y, d]) => lockAt(lk, x, y, d));
+    const wr = packWinRects(g, lkPts, bw, bh);
+    for (const sh of N.sheets) for (const [x, y, dir] of sh.tris){ const a = (dir + 90) * DEG, c = Math.cos(a), s = Math.sin(a);
+      for (const r of wr){ if (!bl) break; sh.rects.push(r.map(([px, py]) => [x + px * c - py * s, y + px * s + py * c])); bl--; N.bWin++; } }
+    for (const sh of N.sheets){ if (!bl || !sh.tris.length) continue;
+      const fps = sh.tris.map(([x, y, dir]) => { const pp = tri(F, x, y, dir); return {p: pp, b: bbox(pp)}; });
+      const occ = [...sh.rects.map(bbox), ...sh.locks.map(([x, y, d]) => bbox(lockAt(lk, x, y, d)))];
+      for (let r = 0; r < sh.rows && bl; r++){
+        const y0 = e + r * hr, inRow = sh.tris.filter(q => q[1] > y0 && q[1] < y0 + h), xl = Math.min(...inRow.map(q => q[0])), xr = Math.max(...inRow.map(q => q[0]));
+        for (const [a0, a1] of [[e, xl], [xr, Wf - e]]){ const got = scanFree(Math.max(a0, e + P.tool), Math.max(y0, e + P.tool), Math.min(a1, Wf - e - P.tool), Math.min(y0 + h, Hf - e - P.tool), fps, occ, bw, bh, m, bl); sh.rects.push(...got); bl -= got.length; N.bFree += got.length; }
+      }
+    }
+    for (const sh of N.sheets){ if (!bl) break;
+      const lkB = sh.locks.map(([x, y, d]) => bbox(lockAt(lk, x, y, d))[3]), y0 = Math.max(sh.rows ? e + sh.rows * hr - gp + m : e, ...lkB.map(v => v + m));
+      const got = rectGrid(e + P.tool, y0, Wf - e - P.tool, Hf - e - P.tool, bw, bh, m, bl); sh.rects.push(...got); bl -= got.length; N.bFree += got.length; }
+    while (bl > 0){ const got = rectGrid(e + P.tool, e + P.tool, Wf - e - P.tool, Hf - e - P.tool, bw, bh, m, bl); if (!got.length) break; N.sheets.push({tris: [], locks: [], rects: got, rows: 0}); bl -= got.length; }
+  }
+  N.bLost = bl;
+  N.sheets.forEach(sh => { sh.tris = sh.tris.map(T); sh.locks = sh.locks.map(T); sh.rects = sh.rects.map(TP); });
   return N;
 }
 function nestBlocks(){
@@ -517,6 +586,7 @@ function sheetSVG(N, g, sh, i, mm){
   let s = `<rect x="0" y="0" width="${W}" height="${H}" fill="#fff" stroke="#bbb" stroke-width="${sw}"/>`;
   sh.tris.forEach(([x, y, a]) => s += partSVG(g, partLines(g, x, y, a), sw));
   sh.locks.forEach(([x, y, a]) => s += lockSVG(g, x, y, a, sw));
+  (sh.rects || []).forEach(r => s += poly(r, '#b07a1c', sw, '', '#f6e7cf'));
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}"${mm ? ` width="${W}mm" height="${H}mm"` : ''} role="img" aria-label="Аркуш ${i + 1}">${s}</svg>`;
 }
 function plateSVG(g){
@@ -618,7 +688,7 @@ function dxfDoc(pages){   // pages: [{W, H, tris, locks, frame, label}]
 }
 function infoLabel(i, n){ return `yadro a${P.a} t${P.t} ${P.mode === 'v' ? 'V' + P.vb + ' depth ' + (P.t + P.over).toFixed(1) : P.mode} sheet ${i + 1}/${n}`; }
 function dlDXF(){ const g = geo(), N = nest(g); if (!N.sheets.length) return;
-  offerFile(dxfDoc(N.sheets.map((sh, i) => ({W: N.W, H: N.H, tris: sh.tris, locks: sh.locks, frame: true, label: infoLabel(i, N.sheets.length)}))), `${fname()}_${sheetName()}.dxf`); }
+  offerFile(dxfDoc(N.sheets.map((sh, i) => ({W: N.W, H: N.H, tris: sh.tris, locks: sh.locks, rects: sh.rects, frame: true, label: infoLabel(i, N.sheets.length)}))), `${fname()}_${sheetName()}.dxf`); }
 function dlOne(){ const g = geo(), F = g.fp, h = F * S3 / 2, m = 10, lk = g.lk, lw = lk ? lk.cw + 2 * m : 0;
   offerFile(dxfDoc([{W: F + 2 * m + lw, H: h + 2 * m, tris: [[F / 2 + m, m + 2 * h / 3, -90]], locks: lk ? [[F + 2 * m + lk.cw / 2, m + lk.ch / 2 + P.tool, -90]] : [], frame: false,
     label: `yadro a${P.a} t${P.t}: ${P.n} plates` + (lk ? ` + ${30 * P.lk + P.lkSpare} locks` : '')}]), `${fname()}_odna_gran.dxf`); }
@@ -645,8 +715,8 @@ function passport(){
   if (P.bCut && P.blk > 0){
     const B = nestBlocks();
     L.push('', `БРУСКИ: ${blkCount()} шт (по 3 на грань + ${P.bSpare} запасні), кожен ${f0(P.bL)} × ${f0(P.blk)} × ${f0(blkW())} мм.`);
-    L.push(`Брусок склеюється з ${blkN()} пластин фанери ${P.t} мм; пластина ${f0(P.bL)} × ${f0(P.blk)} мм; разом ${B.c} пластин (окремий файл, шар BRUSOK).`);
-    L.push(`Потрібен шматок фанери ${B.pages.map(pg => pg.W + ' × ' + pg.H).join(' + ')} мм — можна з обрізків листа граней.`);
+    L.push(`Брусок склеюється з ${blkN()} пластин фанери ${P.t} мм; пластина ${f0(P.bL)} × ${f0(P.blk)} мм; разом ${B.c} пластин.`);
+    L.push(P.bOn ? `Пластини розкладено на листах граней (шар BRUSOK): ${N.bWin} у вирізах вікон, ${N.bFree} у вільних місцях листа.` : `Потрібен шматок фанери ${B.pages.map(pg => pg.W + ' × ' + pg.H).join(' + ')} мм — можна з обрізків листа граней.`);
     L.push('Пачку клеїти ПВА чи поліуретаном під струбциною, шари — паралельно ребру грані: тоді саморіз крізь ПВХ іде поперек шарів і тримає міцніше.');
   }
   L.push('', 'ЯДРО ЗІБРАНЕ');
@@ -657,13 +727,13 @@ function passport(){
     L.push('', 'ЛАЗЕР');
     L.push('1. Шари ARKUSH, LYCE, ZVOROT, INFO не ріжуть.');
     L.push(`2. ROZMITKA — гравіювання або слабкий різ на поверхні.`);
-    L.push(`3. Наскрізь, по лінії, без корекції на різ: ${g.lk ? 'ZAMOK, PAZ, ' : ''}VIKNO, а останнім — CUT (контур грані).`);
+    L.push(`3. Наскрізь, по лінії, без корекції на різ: ${blkOnSheet() ? 'BRUSOK, ' : ''}${g.lk ? 'ZAMOK, PAZ, ' : ''}VIKNO, а останнім — CUT (контур грані).`);
     L.push(`4. Ширина різу ${f2(P.tool)} мм уже врахована в пазах. Спершу виріжте один паз і один замок на пробу: шип має входити щільно, від руки.`);
     L.push('5. Обгорілу кромку під клей пройдіть наждаком.');
   } else {
   L.push('', 'ФРЕЗЕРУВАННЯ');
   L.push('1. Лист кладете лицем догори. Шари ARKUSH, LYCE, ZVOROT, INFO не фрезерують.');
-  L.push(`2. ${g.lk ? 'ZAMOK — кінцевою фрезою наскрізь, ззовні контуру (спершу, поки вікна ще тримаються). PAZ — наскрізь, усередину контуру. ' : ''}VIKNO — кінцевою фрезою наскрізь, усередину контуру (корекція всередину).`);
+  L.push(`2. ${blkOnSheet() || g.lk ? `${[blkOnSheet() ? 'BRUSOK' : '', g.lk ? 'ZAMOK' : ''].filter(Boolean).join(' і ')} — кінцевою фрезою наскрізь, ззовні контуру (спершу, поки вікна ще тримаються). ` : ''}${g.lk ? 'PAZ — наскрізь, усередину контуру. ' : ''}VIKNO — кінцевою фрезою наскрізь, усередину контуру (корекція всередину).`);
   L.push(`3. ROZMITKA — гравіювання 0,5 мм по лінії.`);
   if (P.mode === 'v') L.push(`4. V_FREZA — V-фреза ${P.vb}°, вершиною точно по лінії (без корекції), глибина ${f1(g.d)} мм від верху листа (лист ${P.t} мм + ${f1(P.over)} мм), за 3–4 проходи. Фреза діаметром щонайменше ${f1(2 * g.d * Math.tan(P.vb / 2 * DEG) + 1)} мм.`);
   else L.push(`4. CUT — кінцевою фрезою наскрізь, ззовні контуру (корекція назовні).` + (P.mode === 'saw' ? ` Потім зняти скіс ${f1(TH / DEG)}° так, щоб зворот став ${f1(g.bot)} мм.` : ''));
@@ -845,9 +915,9 @@ function render(){
   $('#i-rr').value = P.rr; $('#o-rr').textContent = 'R' + P.rr + ' мм';
   $('#o-ex').textContent = $('#i-ex').value + ' %';
   $('#i-mark').checked = P.mark; $('#i-bCut').checked = P.bCut;
-  const BN = nestBlocks(); $('#b-box').hidden = $('#dl-blk').hidden = !P.bCut || P.blk <= 0;
+  const BN = nestBlocks(); $('#b-box').hidden = $('#dl-blk').hidden = $('#i-bOn').closest('label').hidden = !P.bCut || P.blk <= 0; $('#i-bOn').checked = P.bOn;
   $('#b-info').hidden = P.blk <= 0;
-  $('#b-info').innerHTML = P.blk <= 0 ? '' : P.bCut ? `Брусок ${f0(P.bL)} × ${f0(P.blk)} × <b>${f0(blkW())}</b> мм = ${blkN()} × ${P.t} мм. Разом ${pl3(blkCount(), 'брусок', 'бруски', 'брусків')}, ${pl3(BN.c, 'пластина', 'пластини', 'пластин')} ${f0(P.bL)} × ${f0(P.blk)} мм; потрібен шматок фанери ${BN.pages.map(pg => pg.W + ' × ' + pg.H).join(' + ')} мм.`
+  $('#b-info').innerHTML = P.blk <= 0 ? '' : P.bCut ? `Брусок ${f0(P.bL)} × ${f0(P.blk)} × <b>${f0(blkW())}</b> мм = ${blkN()} × ${P.t} мм. Разом ${pl3(blkCount(), 'брусок', 'бруски', 'брусків')}, ${pl3(BN.c, 'пластина', 'пластини', 'пластин')} ${f0(P.bL)} × ${f0(P.blk)} мм; ` + (P.bOn ? `${N.bWin} з них у вирізах вікон, ${N.bFree} у вільних місцях листа.` : `потрібен шматок фанери ${BN.pages.map(pg => pg.W + ' × ' + pg.H).join(' + ')} мм.`)
     : `Бруски ${f0(P.bL)} × ${f0(P.blk)} × 20 мм — з готової рейки, ${blkCount()} шт.`;
   $('#b-rays').setAttribute('aria-pressed', P.rays); $('#b-auto').setAttribute('aria-pressed', P.auto);
   $('#stats').innerHTML = [
@@ -885,8 +955,8 @@ function render(){
   ].filter(Boolean);
   $('#nums').innerHTML = `<table>${rows.map(([a, b, k]) => `<tr${k ? ' class="key"' : ''}><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`;
   // розкрій
-  $('#sheets').innerHTML = N.sheets.map((sh, i) => `<figure>${sheetSVG(N, g, sh, i)}<figcaption>Аркуш ${i + 1} з ${N.sheets.length} · ${sheetName().replace('x', '×')} · ${[sh.tris.length ? sh.tris.length + ' граней' : '', sh.locks.length ? sh.locks.length + ' замків' : ''].filter(Boolean).join(', ')}</figcaption></figure>`).join('') || '<p class="desc">Грань не вміщається на цей лист.</p>';
-  if (P.bCut && P.blk > 0) $('#sheets').innerHTML += BN.pages.map((pg, i) => `<figure>${blocksSVG(BN, pg, i)}<figcaption>Бруски${BN.pages.length > 1 ? ` ${i + 1} з ${BN.pages.length}` : ''} · ${pl3(pg.rects.length, 'пластина', 'пластини', 'пластин')} ${f0(P.bL)}×${f0(P.blk)} · шматок ${pg.W}×${pg.H} мм</figcaption></figure>`).join('');
+  $('#sheets').innerHTML = N.sheets.map((sh, i) => `<figure>${sheetSVG(N, g, sh, i)}<figcaption>Аркуш ${i + 1} з ${N.sheets.length} · ${sheetName().replace('x', '×')} · ${[sh.tris.length ? sh.tris.length + ' граней' : '', sh.locks.length ? sh.locks.length + ' замків' : '', sh.rects.length ? sh.rects.length + ' пл. брусків' : ''].filter(Boolean).join(', ')}</figcaption></figure>`).join('') || '<p class="desc">Грань не вміщається на цей лист.</p>';
+  if (P.bCut && P.blk > 0 && !P.bOn) $('#sheets').innerHTML += BN.pages.map((pg, i) => `<figure>${blocksSVG(BN, pg, i)}<figcaption>Бруски${BN.pages.length > 1 ? ` ${i + 1} з ${BN.pages.length}` : ''} · ${pl3(pg.rects.length, 'пластина', 'пластини', 'пластин')} ${f0(P.bL)}×${f0(P.blk)} · шматок ${pg.W}×${pg.H} мм</figcaption></figure>`).join('');
   // збирання
   $('#steps').innerHTML = [
     (LASER() ? `<b>Виріжте ${P.n} граней лазером.</b> Спершу гравіювання розмітки, потім замки, пази й вікна, а останнім — контур грані. Обгорілі кромки під клей пройдіть наждаком.` : `<b>Відфрезеруйте ${P.n} граней.</b> Лист лицем догори: спершу вікна наскрізь, потім гравіювання розмітки, а наприкінці край ${P.mode === 'v' ? `V-фрезою ${P.vb}° на глибину ${f1(g.d)} мм` : 'кінцевою фрезою'}.`)
@@ -913,6 +983,7 @@ function bind(){
   $('#i-ex').addEventListener('input', () => { $('#o-ex').textContent = $('#i-ex').value + ' %'; build3D(geo()); });
   $('#i-mark').addEventListener('change', e => set({mark: e.target.checked}));
   $('#i-bCut').addEventListener('change', e => set({bCut: e.target.checked, bN: layersFor(P.t)}));
+  $('#i-bOn').addEventListener('change', e => set({bOn: e.target.checked}));
   $('#b-rays').addEventListener('click', () => set({rays: !P.rays}));
   $('#b-auto').addEventListener('click', () => set({auto: !P.auto}));
   $('#dl-dxf').addEventListener('click', dlDXF); $('#dl-one').addEventListener('click', dlOne);
